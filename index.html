@@ -290,7 +290,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-title">Variant Odds (1 in X — Lower XL scales with Secret XL)</div>
+      <div class="panel-title">Variant Odds</div>
       <div class="input-grid">
         <div class="input-field">
           <label for="shinyDenomInput">Shiny Odds</label>
@@ -307,7 +307,7 @@
           </div>
         </div>
         <div class="input-field">
-          <label for="xlSecretDenomInput">XL Odds (Secret+)</label>
+          <label for="xlSecretDenomInput">XL Odds</label>
           <div class="denom-wrap">
             <span class="denom-prefix">1 /</span>
             <input type="number" id="xlSecretDenomInput" value="500" min="1" step="any" oninput="render()" />
@@ -473,8 +473,6 @@
       const xlSecretDenom = readDenom("xlSecretDenomInput", DEFAULT_SECRET_XL_DENOM);
       const slDenom = readDenom("slDenomInput", 1000);
 
-      // Secret XL chance is 1 / xlSecretDenom; lower rarities scale proportionally
-      // relative to the default 1 / 500 Secret XL chance.
       const secretXlChance = 1 / xlSecretDenom;
       const xlScaleFactor = secretXlChance / (1 / DEFAULT_SECRET_XL_DENOM);
 
@@ -759,8 +757,6 @@
       render();
     }
 
-    // Estimates the approximate 1-in-N rarity of a hatched pet + variant combination
-    // so the Rarest Pull card accounts for both pet rarity and variant prestige.
     function getPullRarityScore(pet, variantLabel, rates) {
       const baseRarityScore = pet.baseChance > 0 ? 1 / pet.baseChance : 1;
       const pS = rates.shinyChance;
@@ -794,7 +790,7 @@
         if (v.superLegendary > 0) candidates.push("Super Legendary");
         if (v.xl > 0) candidates.push("XL");
         if (v.shiny > 0) candidates.push("Shiny");
-        candidates.push(""); // Base pull
+        candidates.push("");
 
         for (const label of candidates) {
           const score = getPullRarityScore(pet, label, rates);
