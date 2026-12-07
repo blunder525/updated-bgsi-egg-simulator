@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BGSI Egg Simulator - Hell Egg</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181b24;
+      --border: #2a2f3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 980px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .panel-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .input-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .input-field label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .denom-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .denom-prefix {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+
+    .bounty-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .bounty-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #12151d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .bounty-toggle:hover {
+      border-color: #475569;
+    }
+
+    .bounty-toggle.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .bounty-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .bounty-left input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .bounty-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bounty-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button {
+      background: var(--accent);
+      color: #090d16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+      color: #fff;
+    }
+
+    button.secondary {
+      background: #262b38;
+      color: var(--text);
+    }
+
+    button.secondary:hover {
+      background: #333a4b;
+    }
+
+    .custom-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    input[type="number"] {
+      background: #0f1117;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.95rem;
+      width: 100%;
+    }
+
+    .custom-group input[type="number"] {
+      width: 145px;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px 9px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .variants-cell {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .var-tag {
+      display: inline-block;
+      margin-right: 8px;
+      color: var(--text);
+    }
+
+    .var-shiny { color: #fde047; }
+    .var-mythic { color: #e879f9; }
+    .var-xl { color: #38bdf8; }
+    .var-sl { color: #fb923c; }
+
+    /* Rarity Colors */
+    .r-common { color: #cbd5e1; }
+    .r-unique { color: #4ade80; }
+    .r-rare { color: #60a5fa; }
+    .r-epic { color: #c084fc; }
+    .r-legendary { color: #fbbf24; font-weight: 600; }
+    .r-secret { color: #f43f5e; font-weight: 700; }
+    .r-celestial { color: #22d3ee; font-weight: 700; }
+    .r-void { color: #a855f7; font-weight: 700; }
+    .r-infinity { color: #f472b6; font-weight: 800; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      text-transform: capitalize;
+    }
+
+    .bounty-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      vertical-align: middle;
+    }
+
+    .highlight-row {
+      background: rgba(244, 114, 182, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Hell Egg Simulator</h1>
+      <p>BGSI luck, bounties &amp; configurable 1/x variant odds</p>
+    </header>
+
+    <div class="panel">
+      <div class="panel-title">Luck Multipliers</div>
+      <div class="input-grid">
+        <div class="input-field">
+          <label for="luckInput">Luck (%)</label>
+          <input type="number" id="luckInput" value="100" min="0" step="any" />
+        </div>
+        <div class="input-field">
+          <label for="secretLuckInput">Secret Luck</label>
+          <input type="number" id="secretLuckInput" value="1" min="0" step="any" />
+        </div>
+        <div class="input-field">
+          <label for="celestialLuckInput">Celestial Luck</label>
+          <input type="number" id="celestialLuckInput" value="1" min="0" step="any" />
+        </div>
+        <div class="input-field">
+          <label for="infinityLuckInput">Infinity Luck</label>
+          <input type="number" id="infinityLuckInput" value="1" min="0" step="any" />
+        </div>
+        <div class="input-field">
+          <label for="voidLuckInput">Void Luck</label>
+          <input type="number" id="voidLuckInput" value="1" min="0" step="any" />
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Variant Odds</div>
+      <div class="input-grid">
+        <div class="input-field">
+          <label for="shinyDenomInput">Shiny Odds</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="shinyDenomInput" value="40" min="1" step="any" />
+          </div>
+        </div>
+        <div class="input-field">
+          <label for="mythicDenomInput">Mythic Odds</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="mythicDenomInput" value="100" min="1" step="any" />
+          </div>
+        </div>
+        <div class="input-field">
+          <label for="xlSecretDenomInput">XL Odds</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="xlSecretDenomInput" value="500" min="1" step="any" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Active Bounty Pets</div>
+      <div class="bounty-grid" id="bountyList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="controls">
+        <button data-hatch="1">Hatch 1</button>
+        <button data-hatch="100">Hatch 100</button>
+        <button data-hatch="10000">Hatch 10K</button>
+        <button data-hatch="1000000">Hatch 1M</button>
+        <button data-hatch="100000000">Hatch 100M</button>
+        <div class="custom-group">
+          <input type="number" id="customAmount" placeholder="Custom amount" min="1" max="10000000000" />
+          <button id="hatchCustomBtn">Hatch</button>
+        </div>
+        <button class="secondary" id="resetBtn">Reset</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-label">Total Eggs Hatched</div>
+        <div class="stat-value" id="totalHatched">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Rarest Pull</div>
+        <div class="stat-value" id="rarestPull">None yet</div>
+      </div>
+    </div>
+
+    <div class="panel" style="padding: 8px 16px;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Pet</th>
+              <th>Rarity</th>
+              <th class="num">Effective Odds</th>
+              <th class="num">Total Hatched</th>
+              <th>Variants Hatched</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         SECTION 1: SETTINGS
+         Things you are most likely to edit later live here.
+         ===================================================================== */
+
+      // Short helper so we don't have to type document.getElementById every time.
+      const $ = id => document.getElementById(id);
+
+      // The ids of the input boxes. Changing a luck box rebuilds the odds;
+      // changing a variant box just refreshes the display.
+      const LUCK_INPUT_IDS = [
+        "luckInput",
+        "secretLuckInput",
+        "celestialLuckInput",
+        "infinityLuckInput",
+        "voidLuckInput"
+      ];
+      const VARIANT_INPUT_IDS = [
+        "shinyDenomInput",
+        "mythicDenomInput",
+        "xlSecretDenomInput"
+      ];
+
+      const SUB_LEGENDARY_RARITIES = new Set(["common", "unique", "rare", "epic"]);
+      const MYTHIC_ELIGIBLE_RARITIES = new Set(["legendary", "secret", "celestial", "infinity", "void"]);
+      const SECRET_PLUS_RARITIES = new Set(["secret", "celestial", "infinity", "void"]);
+
+      const DEFAULT_SECRET_XL_DENOM = 500;
+      const DEFAULT_SL_DENOM = 2500;
+
+      const BASE_XL_DENOM_BY_RARITY = {
+        common: 500000,
+        unique: 350000,
+        rare: 75000,
+        epic: 25000,
+        legendary: 2000,
+        secret: 500,
+        celestial: 500,
+        infinity: 500,
+        void: 500
+      };
+
+      /* =====================================================================
+         SECTION 2: PET DATA
+         To add a new pet to the egg, copy one line in RAW_EGG_PETS and edit it.
+         To add a new bounty pet, copy one line in BOUNTY_CANDIDATES and edit it.
+         Every pet needs a unique "id".
+         ===================================================================== */
+
+      const RAW_EGG_PETS = [
+        // tierRank 1.5 places Unique between Common (1) and Rare (2) in the table.
+        // To lock a pet's mythic odds, add something like fixedMythicDenom: 100 to its line.
+        { id: "hell-piggy",        name: "Hell Piggy",     rarity: "common",    rawChance: 0.608,      tierRank: 1,   celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+        { id: "hell-dragon",       name: "Hell Dragon",    rarity: "unique",    rawChance: 0.299,      tierRank: 1.5, celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+        { id: "hell-crawler",      name: "Hell Crawler",   rarity: "rare",      rawChance: 0.07,       tierRank: 2,   celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+        { id: "inferno-demon",     name: "Inferno Demon",  rarity: "epic",      rawChance: 0.0225,     tierRank: 3,   celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+        { id: "inferno-cube",      name: "Inferno Cube",   rarity: "legendary", rawChance: 1 / 4000,   tierRank: 4,   celestial: false, void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+        { id: "virus",             name: "Virus",          rarity: "legendary", rawChance: 1 / 50000,  tierRank: 4,   celestial: false, void: false, hasMythic: true,  tier3Legendary: false, isBounty: false }
+      ];
+
+      const BOUNTY_CANDIDATES = [
+        { id: "bounty-snowflake-specter",      name: "Snowflake Specter",      rarity: "secret",    rawChance: 1 / 5000000000,   displayBase: "1 in 5B",   tierRank: 5, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+        { id: "bounty-nightfall",                name: "Nightfall",                rarity: "infinity",  rawChance: 1 / 50000000000,  displayBase: "1 in 50B",  tierRank: 7, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+        { id: "bounty-arctic-tundra",            name: "Arctic Tundra",            rarity: "celestial", rawChance: 1 / 25000000000,  displayBase: "1 in 25B",  tierRank: 6, celestial: true,  void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+        { id: "bounty-og-xmas-bell",             name: "OG Xmas Bell",             rarity: "celestial", rawChance: 1 / 40000000000,  displayBase: "1 in 40B",  tierRank: 6, celestial: true,  void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+        { id: "bounty-og-peppermint-leviathan",name: "OG Peppermint Leviathan",rarity: "infinity",  rawChance: 1 / 100000000000, displayBase: "1 in 100B", tierRank: 7, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+        { id: "bounty-og-frosted-dreamer",       name: "OG Frosted Dreamer",       rarity: "secret",    rawChance: 1 / 2500000000,   displayBase: "1 in 2.5B", tierRank: 5, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false }
+      ];
+
+      /* =====================================================================
+         SECTION 3: STARTING VALUES AND SAVED PROGRESS
+         ===================================================================== */
+
+      const lockedBaseSum = RAW_EGG_PETS
+        .filter(p => !SUB_LEGENDARY_RARITIES.has(p.rarity))
+        .reduce((sum, p) => sum + p.rawChance, 0);
+
+      const subLegendBaseSum = RAW_EGG_PETS
+        .filter(p => SUB_LEGENDARY_RARITIES.has(p.rarity))
+        .reduce((sum, p) => sum + p.rawChance, 0);
+
+      const baseRemainingProb = Math.max(0, 1 - lockedBaseSum);
+
+      function createEmptyVariants() {
+        return {
+          shiny: 0,
+          mythic: 0,
+          xl: 0,
+          superLegendary: 0,
+          shinyMythic: 0,
+          shinyXl: 0,
+          mythicXl: 0,
+          shinyMythicXl: 0
+        };
+      }
+
+      // petTracker remembers each pet's hatch count and variants, so the numbers
+      // survive when the odds get rebuilt (for example when you change luck).
+      const petTracker = new Map();
+      for (const p of [...RAW_EGG_PETS, ...BOUNTY_CANDIDATES]) {
+        petTracker.set(p.id, { count: 0, variants: createEmptyVariants() });
+      }
+
+      let ACTIVE_PETS = [];
+      let sessionRarestPull = null;
+      let totalEggs = 0;
+
+      /* =====================================================================
+         SECTION 4: ODDS MATH (unchanged)
+         ===================================================================== */
+
+      function sortByRarityOrder(pets) {
+        return [...pets].sort((a, b) => {
+          if (a.tierRank !== b.tierRank) {
+            return a.tierRank - b.tierRank;
+          }
+          return b.baseChance - a.baseChance;
+        });
+      }
+
+      function buildActivePoolItems() {
+        const eggItems = RAW_EGG_PETS.map(pet => ({
+          ...pet,
+          baseChance: SUB_LEGENDARY_RARITIES.has(pet.rarity)
+            ? (pet.rawChance / subLegendBaseSum) * baseRemainingProb
+            : pet.rawChance
+        }));
+
+        const activeBounties = BOUNTY_CANDIDATES
+          .filter(b => b.enabled)
+          .map(b => ({
+            ...b,
+            baseChance: b.rawChance
+          }));
+
+        const combined = [...eggItems, ...activeBounties].map(item => {
+          const saved = petTracker.get(item.id) || { count: 0, variants: createEmptyVariants() };
+          return {
+            ...item,
+            prob: 0,
+            count: saved.count,
+            variants: saved.variants
+          };
+        });
+
+        return sortByRarityOrder(combined);
+      }
+
+      function isCelestialPet(pet) {
+        return Boolean(!pet?.void && (pet?.celestial || pet?.rarity === "celestial"));
+      }
+
+      function isVoidPet(pet) {
+        return Boolean(pet?.void || pet?.rarity === "void");
+      }
+
+      function isSecretPlusPet(pet) {
+        return Boolean(
+          SECRET_PLUS_RARITIES.has(pet?.rarity) ||
+          isCelestialPet(pet) ||
+          isVoidPet(pet)
+        );
+      }
+
+      function canBeMythic(pet) {
+        return pet.hasMythic !== false && MYTHIC_ELIGIBLE_RARITIES.has(pet.rarity);
+      }
+
+      function canBeSuperLegendary(pet) {
+        return Boolean(pet.tier3Legendary);
+      }
+
+      function readDenom(inputId, fallback) {
+        const val = Number($(inputId).value);
+        return Number.isFinite(val) && val >= 1 ? val : fallback;
+      }
+
+      function getVariantRates() {
+        const shinyDenom = readDenom("shinyDenomInput", 40);
+        const mythicDenom = readDenom("mythicDenomInput", 100);
+        const xlSecretDenom = readDenom("xlSecretDenomInput", DEFAULT_SECRET_XL_DENOM);
+        // No pet in this egg is a tier 3 legendary, so Super Legendary never happens here
+        // and there is no box for it. This value is only kept so the shared code still works.
+        const slDenom = DEFAULT_SL_DENOM;
+
+        const secretXlChance = 1 / xlSecretDenom;
+        const xlScaleFactor = secretXlChance / (1 / DEFAULT_SECRET_XL_DENOM);
+
+        return {
+          shinyChance: 1 / shinyDenom,
+          mythicChance: 1 / mythicDenom,
+          slChance: 1 / slDenom,
+          secretXlChance,
+          xlScaleFactor
+        };
+      }
+
+      function getXlChance(pet, rates = getVariantRates()) {
+        if (SECRET_PLUS_RARITIES.has(pet.rarity)) {
+          return rates.secretXlChance;
+        }
+        const baseDenom = BASE_XL_DENOM_BY_RARITY[pet.rarity] ?? BASE_XL_DENOM_BY_RARITY.common;
+        const baseChance = 1 / baseDenom;
+        return Math.min(1, baseChance * rates.xlScaleFactor);
+      }
+
+      // Most pets use the Mythic Odds box. A pet with fixedMythicDenom in the pet list
+      // (King Doggy: 100) ignores that box and always uses 1 / that number.
+      function getMythicChance(pet, rates) {
+        if (!canBeMythic(pet)) return 0;
+        if (pet.fixedMythicDenom) return 1 / pet.fixedMythicDenom;
+        return rates.mythicChance;
+      }
+
+      function formatDenom(denom) {
+        if (!Number.isFinite(denom) || denom <= 0) return "Never";
+        if (denom >= 1000000) return "1/" + (denom / 1000000).toFixed(2).replace(/\.?0+$/, "") + "M";
+        if (denom >= 1000) return "1/" + (denom / 1000).toFixed(2).replace(/\.?0+$/, "") + "K";
+        return "1/" + Math.round(denom * 100) / 100;
+      }
+
+      function applyMultiplierToPool(pool, multiplier, matchFn, protectFn = null) {
+        let totalIncrease = 0;
+
+        const next = pool.map(item => {
+          if (matchFn(item)) {
+            const old = item.rawChance;
+            const updated = old * multiplier;
+            totalIncrease += updated - old;
+            return { ...item, rawChance: updated };
+          }
+          return { ...item };
+        });
+
+        const candidates = [];
+        for (let i = 0; i < pool.length; i++) {
+          const item = pool[i];
+          if (!matchFn(item) && protectFn && !protectFn(item)) {
+            candidates.push(i);
+          }
+        }
+
+        if (totalIncrease > 0 && candidates.length > 0) {
+          const reduction = totalIncrease / candidates.length;
+          for (const i of candidates) {
+            next[i].rawChance = Math.max(0, next[i].rawChance - reduction);
+          }
+        }
+
+        return next;
+      }
+
+      function normalizePoolWithStats(items, stats) {
+        let pool = items.map(p => ({
+          ...p,
+          rawChance: p.baseChance
+        }));
+
+        const rarity = item => item.rarity;
+        const isEpic = item => rarity(item) === "epic";
+        const isLegendaryOrSecretPlus = item =>
+          rarity(item) === "legendary" || isSecretPlusPet(item);
+        const isSecretPlusEligible = item =>
+          !item?.isBounty && isSecretPlusPet(item);
+        const isInfinity = item => rarity(item) === "infinity";
+        const protectInfinity = item => item?.rarity === "infinity";
+
+        const luck = Math.max(0, Number(stats.luck) || 0);
+        const secretLuck = Math.max(0, Number(stats.secretLuck) || 0);
+        const infinityLuck = Math.max(0, Number(stats.infinityLuck) || 0);
+        const voidLuck = Math.max(0, Number(stats.voidLuck) || 0);
+        const celestialLuck = Math.max(0, Number(stats.celestialLuck) || 0);
+        const epicLuck = Math.min(luck, 4);
+
+        pool = applyMultiplierToPool(
+          pool,
+          epicLuck,
+          isEpic,
+          item => isLegendaryOrSecretPlus(item) || protectInfinity(item)
+        );
+
+        pool = applyMultiplierToPool(
+          pool,
+          luck,
+          isLegendaryOrSecretPlus,
+          null
+        );
+
+        if (secretLuck > 1) {
+          pool = applyMultiplierToPool(pool, secretLuck, isSecretPlusEligible, null);
+        }
+
+        if (infinityLuck > 1) {
+          pool = applyMultiplierToPool(pool, infinityLuck, isInfinity, null);
+        }
+
+        if (voidLuck > 1) {
+          pool = applyMultiplierToPool(pool, voidLuck, isVoidPet, null);
+        }
+
+        if (celestialLuck > 1) {
+          pool = applyMultiplierToPool(pool, celestialLuck, isCelestialPet, null);
+        }
+
+        let total = pool.reduce((sum, i) => sum + i.rawChance, 0);
+        if (!(total > 0)) total = 1;
+
+        return pool.map(item => ({
+          ...item,
+          prob: item.rawChance / total
+        }));
+      }
+
+      // Luck is typed in as a percent (100 = normal, 500 = 500% luck),
+      // so it is divided by 100 here to turn it into the multiplier the math uses.
+      // The other luck boxes are plain multipliers (1 = normal).
+      function readLuckStats() {
+        return {
+          luck: Number($("luckInput").value) / 100,
+          secretLuck: Number($("secretLuckInput").value),
+          celestialLuck: Number($("celestialLuckInput").value),
+          infinityLuck: Number($("infinityLuckInput").value),
+          voidLuck: Number($("voidLuckInput").value)
+        };
+      }
+
+      /* =====================================================================
+         SECTION 5: HATCHING (unchanged math)
+         ===================================================================== */
+
+      function sampleBinomial(n, p) {
+        if (p <= 0 || n <= 0) return 0;
+        if (p >= 1) return n;
+
+        if (n <= 5000) {
+          let hits = 0;
+          for (let i = 0; i < n; i++) {
+            if (Math.random() < p) hits++;
+          }
+          return hits;
+        }
+
+        const mean = n * p;
+
+        if (mean < 30) {
+          const L = Math.exp(-mean);
+          let k = 0;
+          let prod = 1;
+          do {
+            k++;
+            prod *= Math.random();
+          } while (prod > L);
+          return k - 1;
+        }
+
+        const stdDev = Math.sqrt(n * p * (1 - p));
+        const u1 = Math.random() || 1e-12;
+        const u2 = Math.random();
+        const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+        return Math.max(0, Math.min(n, Math.round(mean + z * stdDev)));
+      }
+
+      function rollVariantsForPet(pet, n, rates) {
+        if (n <= 0) return;
+
+        const pShiny = rates.shinyChance;
+        const pMythic = getMythicChance(pet, rates);
+        const pXl = getXlChance(pet, rates);
+        const pSl = canBeSuperLegendary(pet) ? rates.slChance : 0;
+
+        if (n <= 5000) {
+          for (let i = 0; i < n; i++) {
+            const isS = pShiny > 0 && Math.random() < pShiny;
+            const isM = pMythic > 0 && Math.random() < pMythic;
+            const isX = pXl > 0 && Math.random() < pXl;
+            const isL = pSl > 0 && Math.random() < pSl;
+
+            if (isS) pet.variants.shiny++;
+            if (isM) pet.variants.mythic++;
+            if (isX) pet.variants.xl++;
+            if (isL) pet.variants.superLegendary++;
+
+            if (isS && isM && isX) pet.variants.shinyMythicXl++;
+            else if (isS && isM) pet.variants.shinyMythic++;
+            else if (isS && isX) pet.variants.shinyXl++;
+            else if (isM && isX) pet.variants.mythicXl++;
+          }
+          return;
+        }
+
+        const shinyCount = sampleBinomial(n, pShiny);
+        const mythicCount = sampleBinomial(n, pMythic);
+        const xlCount = sampleBinomial(n, pXl);
+        const slCount = sampleBinomial(n, pSl);
+
+        pet.variants.shiny += shinyCount;
+        pet.variants.mythic += mythicCount;
+        pet.variants.xl += xlCount;
+        pet.variants.superLegendary += slCount;
+
+        const smx = Math.round(n * pShiny * pMythic * pXl);
+        const sm = Math.max(0, Math.round(n * pShiny * pMythic) - smx);
+        const sx = Math.max(0, Math.round(n * pShiny * pXl) - smx);
+        const mx = Math.max(0, Math.round(n * pMythic * pXl) - smx);
+
+        pet.variants.shinyMythicXl += smx;
+        pet.variants.shinyMythic += sm;
+        pet.variants.shinyXl += sx;
+        pet.variants.mythicXl += mx;
+      }
+
+      function getPullRarityScore(pet, variantLabel, rates) {
+        const baseRarityScore = pet.baseChance > 0 ? 1 / pet.baseChance : 1;
+        const pS = rates.shinyChance;
+        const pM = getMythicChance(pet, rates);
+        const pX = getXlChance(pet, rates);
+        const pL = canBeSuperLegendary(pet) ? rates.slChance : 0;
+
+        let mult = 1;
+        if (variantLabel.includes("Shiny")) mult *= pS > 0 ? 1 / pS : 1;
+        if (variantLabel.includes("Mythic")) mult *= pM > 0 ? 1 / pM : 1;
+        if (variantLabel.includes("XL")) mult *= pX > 0 ? 1 / pX : 1;
+        if (variantLabel.includes("Super Legendary")) mult *= pL > 0 ? 1 / pL : 1;
+
+        return baseRarityScore * mult;
+      }
+
+      function updateSessionRarestFromPet(pet, rates) {
+        if (!pet || pet.count <= 0) return;
+
+        const v = pet.variants;
+        const candidates = [];
+
+        if (v.shinyMythicXl > 0) candidates.push("Shiny Mythic XL");
+        if (v.mythicXl > 0) candidates.push("Mythic XL");
+        if (v.shinyMythic > 0) candidates.push("Shiny Mythic");
+        if (v.mythic > 0) candidates.push("Mythic");
+        if (v.shinyXl > 0) candidates.push("Shiny XL");
+        if (v.superLegendary > 0) candidates.push("Super Legendary");
+        if (v.xl > 0) candidates.push("XL");
+        if (v.shiny > 0) candidates.push("Shiny");
+        candidates.push("");
+
+        for (const label of candidates) {
+          const score = getPullRarityScore(pet, label, rates);
+          if (!sessionRarestPull || score > sessionRarestPull.score) {
+            sessionRarestPull = {
+              name: pet.name,
+              rarity: pet.rarity,
+              label,
+              score,
+              display: label ? `${label} ${pet.name}` : pet.name
+            };
+          }
+        }
+      }
+
+      function hatch(amount) {
+        if (!Number.isFinite(amount) || amount < 1) return;
+        amount = Math.floor(amount);
+        const rates = getVariantRates();
+
+        let remainingEggs = amount;
+        let remainingProbability = 1.0;
+
+        for (let i = 0; i < ACTIVE_PETS.length; i++) {
+          if (remainingEggs <= 0) break;
+
+          let drawn = 0;
+          if (i === ACTIVE_PETS.length - 1) {
+            drawn = remainingEggs;
+            remainingEggs = 0;
+          } else {
+            const conditionalP = Math.min(1, ACTIVE_PETS[i].prob / remainingProbability);
+            drawn = sampleBinomial(remainingEggs, conditionalP);
+            remainingEggs -= drawn;
+            remainingProbability -= ACTIVE_PETS[i].prob;
+          }
+
+          if (drawn > 0) {
+            ACTIVE_PETS[i].count += drawn;
+            rollVariantsForPet(ACTIVE_PETS[i], drawn, rates);
+            updateSessionRarestFromPet(ACTIVE_PETS[i], rates);
+
+            // Save the new count so it isn't lost when the odds get rebuilt.
+            const saved = petTracker.get(ACTIVE_PETS[i].id);
+            if (saved) saved.count = ACTIVE_PETS[i].count;
+          }
+        }
+
+        totalEggs += amount;
+        render();
+      }
+
+      function hatchCustom() {
+        const input = $("customAmount");
+        const val = Number(input.value);
+        if (val >= 1) {
+          hatch(val);
+        }
+      }
+
+      function resetStats() {
+        totalEggs = 0;
+        sessionRarestPull = null;
+        for (const [, entry] of petTracker.entries()) {
+          entry.count = 0;
+          entry.variants = createEmptyVariants();
+        }
+        recalculatePool();
+      }
+
+      /* =====================================================================
+         SECTION 6: DISPLAY
+         ===================================================================== */
+
+      function formatOdds(prob) {
+        if (!(prob > 0)) return "0%";
+        if (prob >= 0.0001) {
+          return (prob * 100).toFixed(2) + "%";
+        }
+        const oneIn = Math.round(1 / prob);
+        return "1 in " + oneIn.toLocaleString();
+      }
+
+      function toggleBounty(bountyId) {
+        const target = BOUNTY_CANDIDATES.find(b => b.id === bountyId);
+        if (!target) return;
+        target.enabled = !target.enabled;
+        recalculatePool();
+      }
+
+      function renderBountyControls() {
+        const container = $("bountyList");
+        container.innerHTML = BOUNTY_CANDIDATES.map(b => `
+          <label class="bounty-toggle ${b.enabled ? "active" : ""}">
+            <span class="bounty-left">
+              <input type="checkbox" ${b.enabled ? "checked" : ""} data-bounty-id="${b.id}" />
+              <span class="bounty-name r-${b.rarity}">${b.name}</span>
+            </span>
+            <span class="bounty-meta">
+              <div>${b.rarity}</div>
+              <div>${b.displayBase}</div>
+            </span>
+          </label>
+        `).join("");
+      }
+
+      function recalculatePool() {
+        const items = buildActivePoolItems();
+        ACTIVE_PETS = normalizePoolWithStats(items, readLuckStats());
+        renderBountyControls();
+        render();
+      }
+
+      function formatVariantsCell(pet, rates) {
+        const v = pet.variants;
+        const parts = [];
+
+        if (v.shiny > 0) {
+          parts.push(`<span class="var-tag var-shiny">Shiny: ${v.shiny.toLocaleString()}</span>`);
+        }
+        if (v.mythic > 0) {
+          parts.push(`<span class="var-tag var-mythic">Mythic: ${v.mythic.toLocaleString()}</span>`);
+        }
+        if (v.xl > 0) {
+          parts.push(`<span class="var-tag var-xl">XL: ${v.xl.toLocaleString()}</span>`);
+        }
+        if (v.superLegendary > 0) {
+          parts.push(`<span class="var-tag var-sl">Super Leg: ${v.superLegendary.toLocaleString()}</span>`);
+        }
+
+        const combos = [];
+        if (v.shinyMythic > 0) combos.push(`S+M: ${v.shinyMythic.toLocaleString()}`);
+        if (v.shinyXl > 0) combos.push(`S+XL: ${v.shinyXl.toLocaleString()}`);
+        if (v.mythicXl > 0) combos.push(`M+XL: ${v.mythicXl.toLocaleString()}`);
+        if (v.shinyMythicXl > 0) combos.push(`S+M+XL: ${v.shinyMythicXl.toLocaleString()}`);
+
+        if (combos.length > 0) {
+          parts.push(`<div>(${combos.join(", ")})</div>`);
+        }
+
+        if (parts.length === 0) {
+          const eligible = [formatDenom(1 / rates.shinyChance) + " Shiny"];
+          if (canBeMythic(pet)) eligible.push(formatDenom(1 / getMythicChance(pet, rates)) + " Mythic");
+          eligible.push(formatDenom(1 / getXlChance(pet, rates)) + " XL");
+          if (canBeSuperLegendary(pet)) eligible.push(formatDenom(1 / rates.slChance) + " Super Leg");
+          return `<span>${eligible.join(" • ")}</span>`;
+        }
+
+        return parts.join("");
+      }
+
+      function render() {
+        const rates = getVariantRates();
+        $("totalHatched").textContent = totalEggs.toLocaleString();
+
+        for (const pet of ACTIVE_PETS) {
+          updateSessionRarestFromPet(pet, rates);
+        }
+
+        const rarestEl = $("rarestPull");
+        if (sessionRarestPull) {
+          rarestEl.textContent = sessionRarestPull.display;
+          rarestEl.className = "stat-value r-" + sessionRarestPull.rarity;
+        } else {
+          rarestEl.textContent = "None yet";
+          rarestEl.className = "stat-value";
+        }
+
+        const tbody = $("resultsTable");
+        tbody.innerHTML = ACTIVE_PETS.map(pet => {
+          const isHighPull = pet.tierRank >= 5 && pet.count > 0;
+          const bountyBadge = pet.isBounty ? `<span class="bounty-badge">Bounty</span>` : "";
+          return `
+            <tr class="${isHighPull ? "highlight-row" : ""}">
+              <td class="r-${pet.rarity}">${pet.name}${bountyBadge}</td>
+              <td><span class="badge r-${pet.rarity}">${pet.rarity}</span></td>
+              <td class="num">${formatOdds(pet.prob)}</td>
+              <td class="num">${pet.count.toLocaleString()}</td>
+              <td class="variants-cell">${formatVariantsCell(pet, rates)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      /* =====================================================================
+         SECTION 7: WIRING THE BUTTONS AND INPUTS, THEN STARTING UP
+         ===================================================================== */
+
+      function bindEvents() {
+        for (const id of LUCK_INPUT_IDS) {
+          $(id).addEventListener("input", recalculatePool);
+        }
+        for (const id of VARIANT_INPUT_IDS) {
+          $(id).addEventListener("input", render);
+        }
+
+        document.querySelectorAll("[data-hatch]").forEach(btn => {
+          btn.addEventListener("click", () => hatch(Number(btn.dataset.hatch)));
+        });
+
+        $("hatchCustomBtn").addEventListener("click", hatchCustom);
+        $("resetBtn").addEventListener("click", resetStats);
+
+        // One listener on the whole bounty list, so it keeps working
+        // even though the list gets redrawn.
+        $("bountyList").addEventListener("change", event => {
+          const box = event.target.closest("input[data-bounty-id]");
+          if (box) toggleBounty(box.dataset.bountyId);
+        });
+      }
+
+      bindEvents();
+      recalculatePool();
+    })();
+  </script>
+</body>
+</html>
