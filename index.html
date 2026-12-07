@@ -31,7 +31,7 @@
 
     .container {
       width: 100%;
-      max-width: 880px;
+      max-width: 980px;
     }
 
     header {
@@ -140,7 +140,7 @@
 
     .stats-bar {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -161,9 +161,13 @@
     }
 
     .stat-value {
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 700;
       margin-top: 4px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
     }
 
     table {
@@ -172,16 +176,17 @@
     }
 
     th, td {
-      padding: 11px 10px;
+      padding: 10px 9px;
       text-align: left;
       border-bottom: 1px solid var(--border);
-      font-size: 0.95rem;
+      font-size: 0.92rem;
+      vertical-align: top;
     }
 
     th {
       color: var(--muted);
       font-weight: 600;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       text-transform: uppercase;
     }
 
@@ -192,10 +197,29 @@
     .num {
       text-align: right;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
+
+    .variants-cell {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .var-tag {
+      display: inline-block;
+      margin-right: 8px;
+      color: var(--text);
+    }
+
+    .var-shiny { color: #fde047; }
+    .var-mythic { color: #e879f9; }
+    .var-xl { color: #38bdf8; }
+    .var-sl { color: #fb923c; }
 
     /* Rarity Colors */
     .r-common { color: #cbd5e1; }
+    .r-unique { color: #4ade80; }
     .r-rare { color: #60a5fa; }
     .r-epic { color: #c084fc; }
     .r-legendary { color: #fbbf24; font-weight: 600; }
@@ -223,14 +247,14 @@
   <div class="container">
     <header>
       <h1>Hollygala Egg Simulator</h1>
-      <p>BGSI luck &amp; pool normalization • Standard pets only</p>
+      <p>BGSI luck &amp; variants (Shiny, Mythic, XL, Super Legendary)</p>
     </header>
 
     <div class="panel">
       <div class="panel-title">Luck Multipliers</div>
       <div class="luck-grid">
         <div class="luck-field">
-          <label for="luckInput">Luck (Epic max 4x)</label>
+          <label for="luckInput">Luck</label>
           <input type="number" id="luckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
         </div>
         <div class="luck-field">
@@ -276,41 +300,69 @@
         <div class="stat-label">Rarest Pull</div>
         <div class="stat-value" id="rarestPull">None yet</div>
       </div>
+      <div class="stat-box">
+        <div class="stat-label">Shiny / Mythic / XL</div>
+        <div class="stat-value" id="variantSummary">0 / 0 / 0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Super Legendaries</div>
+        <div class="stat-value" id="slSummary">0</div>
+      </div>
     </div>
 
     <div class="panel" style="padding: 8px 16px;">
-      <table>
-        <thead>
-          <tr>
-            <th>Pet</th>
-            <th>Rarity</th>
-            <th class="num">Effective Odds</th>
-            <th class="num">Hatched</th>
-          </tr>
-        </thead>
-        <tbody id="resultsTable"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Pet</th>
+              <th>Rarity</th>
+              <th class="num">Effective Odds</th>
+              <th class="num">Total Hatched</th>
+              <th>Variants Hatched</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTable"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <script>
     const SUB_LEGENDARY_RARITIES = new Set(["common", "unique", "rare", "epic"]);
+    const MYTHIC_ELIGIBLE_RARITIES = new Set(["legendary", "secret", "celestial", "infinity", "void"]);
+
+    const SHINY_CHANCE = 1 / 40;
+    const MYTHIC_CHANCE = 1 / 100;
+    const SUPER_LEGENDARY_CHANCE = 1 / 1000; // Base rate from statUtils.js
+
+    const XL_CHANCE_BY_RARITY = {
+      common: 1 / 500000,
+      unique: 1 / 350000,
+      rare: 1 / 75000,
+      epic: 1 / 25000,
+      legendary: 1 / 2000,
+      secret: 1 / 500,
+      celestial: 1 / 500,
+      infinity: 1 / 500,
+      void: 1 / 500
+    };
 
     // Raw drop rates from demand.gg / egg pool, with sub-legendary rarities
     // proportionally scaled so base probabilities sum to 1.0 before luck multipliers.
     const RAW_PETS = [
-      { name: "Hollygala Wolf",   rarity: "common",    rawChance: 0.66,               tierRank: 1, celestial: false, void: false },
-      { name: "Hollygala Deer",   rarity: "rare",      rawChance: 0.30,               tierRank: 2, celestial: false, void: false },
-      { name: "Hollygala Demon",  rarity: "epic",      rawChance: 0.04,               tierRank: 3, celestial: false, void: false },
-      { name: "Welcoming Wreath", rarity: "legendary", rawChance: 1 / 66700,         tierRank: 4, celestial: false, void: false },
-      { name: "Cozy Mellow",      rarity: "legendary", rawChance: 1 / 2500000,       tierRank: 4, celestial: false, void: false },
-      { name: "Hot Cocoa",        rarity: "secret",    rawChance: 1 / 2500000000,    tierRank: 5, celestial: false, void: false },
-      { name: "Cozy Ornament",    rarity: "celestial", rawChance: 1 / 25000000000,   tierRank: 6, celestial: true,  void: false },
-      { name: "Festive Bell",     rarity: "celestial", rawChance: 1 / 50000000000,   tierRank: 6, celestial: true,  void: false },
-      { name: "The Nutcracker",   rarity: "infinity",  rawChance: 1 / 1250000000000, tierRank: 7, celestial: false, void: false },
-      { name: "Festivia",         rarity: "infinity",  rawChance: 1 / 2500000000000, tierRank: 7, celestial: false, void: false },
-      { name: "VOID MORNINGSTAR", rarity: "infinity",  rawChance: 1 / 4000000000000, tierRank: 7, celestial: false, void: false },
-      { name: "VOID MONSTER",     rarity: "void",      rawChance: 1 / 4000000000000, tierRank: 8, celestial: false, void: true  }
+      { name: "Hollygala Wolf",   rarity: "common",    rawChance: 0.66,               tierRank: 1, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
+      { name: "Hollygala Deer",   rarity: "rare",      rawChance: 0.30,               tierRank: 2, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
+      { name: "Hollygala Demon",  rarity: "epic",      rawChance: 0.04,               tierRank: 3, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
+      { name: "Welcoming Wreath", rarity: "legendary", rawChance: 1 / 66700,         tierRank: 4, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
+      { name: "Cozy Mellow",      rarity: "legendary", rawChance: 1 / 2500000,       tierRank: 4, celestial: false, void: false, hasMythic: true,  tier3Legendary: true  },
+      { name: "Hot Cocoa",        rarity: "secret",    rawChance: 1 / 2500000000,    tierRank: 5, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
+      { name: "Cozy Ornament",    rarity: "celestial", rawChance: 1 / 25000000000,   tierRank: 6, celestial: true,  void: false, hasMythic: true,  tier3Legendary: false },
+      { name: "Festive Bell",     rarity: "celestial", rawChance: 1 / 50000000000,   tierRank: 6, celestial: true,  void: false, hasMythic: true,  tier3Legendary: false },
+      { name: "The Nutcracker",   rarity: "infinity",  rawChance: 1 / 1250000000000, tierRank: 7, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
+      { name: "Festivia",         rarity: "infinity",  rawChance: 1 / 2500000000000, tierRank: 7, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
+      { name: "VOID MORNINGSTAR", rarity: "infinity",  rawChance: 1 / 4000000000000, tierRank: 7, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
+      { name: "VOID MONSTER",     rarity: "void",      rawChance: 1 / 4000000000000, tierRank: 8, celestial: false, void: true,  hasMythic: false, tier3Legendary: false }
     ];
 
     const lockedBaseSum = RAW_PETS
@@ -323,13 +375,27 @@
 
     const baseRemainingProb = Math.max(0, 1 - lockedBaseSum);
 
+    function createEmptyVariants() {
+      return {
+        shiny: 0,
+        mythic: 0,
+        xl: 0,
+        superLegendary: 0,
+        shinyMythic: 0,
+        shinyXl: 0,
+        mythicXl: 0,
+        shinyMythicXl: 0
+      };
+    }
+
     const BASE_PETS = RAW_PETS.map(pet => ({
       ...pet,
       baseChance: SUB_LEGENDARY_RARITIES.has(pet.rarity)
         ? (pet.rawChance / subLegendBaseSum) * baseRemainingProb
         : pet.rawChance,
       prob: 0,
-      count: 0
+      count: 0,
+      variants: createEmptyVariants()
     }));
 
     function isCelestialPet(pet) {
@@ -341,6 +407,18 @@
 
     function isVoidPet(pet) {
       return Boolean(pet?.void);
+    }
+
+    function canBeMythic(pet) {
+      return pet.hasMythic !== false && MYTHIC_ELIGIBLE_RARITIES.has(pet.rarity);
+    }
+
+    function getXlChance(pet) {
+      return XL_CHANCE_BY_RARITY[pet.rarity] ?? XL_CHANCE_BY_RARITY.common;
+    }
+
+    function canBeSuperLegendary(pet) {
+      return Boolean(pet.tier3Legendary);
     }
 
     // Ported from petUtils.js applyMultiplierToPool
@@ -375,7 +453,7 @@
       return next;
     }
 
-    // Ported from petUtils.js normalizeEgg (without trueLuck / variants)
+    // Ported from petUtils.js normalizeEgg
     function normalizePoolWithStats(items, stats) {
       let pool = items.map(p => ({
         ...p,
@@ -500,6 +578,58 @@
       return Math.max(0, Math.min(n, Math.round(mean + z * stdDev)));
     }
 
+    // Rolls independent variant traits across a batch of `n` hatched copies of `pet`
+    function rollVariantsForPet(pet, n) {
+      if (n <= 0) return;
+
+      const pShiny = SHINY_CHANCE;
+      const pMythic = canBeMythic(pet) ? MYTHIC_CHANCE : 0;
+      const pXl = getXlChance(pet);
+      const pSl = canBeSuperLegendary(pet) ? SUPER_LEGENDARY_CHANCE : 0;
+
+      // For small batches, simulate per-pet so exact combinations are tracked directly
+      if (n <= 5000) {
+        for (let i = 0; i < n; i++) {
+          const isS = pShiny > 0 && Math.random() < pShiny;
+          const isM = pMythic > 0 && Math.random() < pMythic;
+          const isX = pXl > 0 && Math.random() < pXl;
+          const isL = pSl > 0 && Math.random() < pSl;
+
+          if (isS) pet.variants.shiny++;
+          if (isM) pet.variants.mythic++;
+          if (isX) pet.variants.xl++;
+          if (isL) pet.variants.superLegendary++;
+
+          if (isS && isM && isX) pet.variants.shinyMythicXl++;
+          else if (isS && isM) pet.variants.shinyMythic++;
+          else if (isS && isX) pet.variants.shinyXl++;
+          else if (isM && isX) pet.variants.mythicXl++;
+        }
+        return;
+      }
+
+      // Fast binomial approximation for huge batches
+      const shinyCount = sampleBinomial(n, pShiny);
+      const mythicCount = sampleBinomial(n, pMythic);
+      const xlCount = sampleBinomial(n, pXl);
+      const slCount = sampleBinomial(n, pSl);
+
+      pet.variants.shiny += shinyCount;
+      pet.variants.mythic += mythicCount;
+      pet.variants.xl += xlCount;
+      pet.variants.superLegendary += slCount;
+
+      const smx = Math.round(n * pShiny * pMythic * pXl);
+      const sm = Math.max(0, Math.round(n * pShiny * pMythic) - smx);
+      const sx = Math.max(0, Math.round(n * pShiny * pXl) - smx);
+      const mx = Math.max(0, Math.round(n * pMythic * pXl) - smx);
+
+      pet.variants.shinyMythicXl += smx;
+      pet.variants.shinyMythic += sm;
+      pet.variants.shinyXl += sx;
+      pet.variants.mythicXl += mx;
+    }
+
     function hatch(amount) {
       if (!Number.isFinite(amount) || amount < 1) return;
       amount = Math.floor(amount);
@@ -510,17 +640,21 @@
       for (let i = 0; i < BASE_PETS.length; i++) {
         if (remainingEggs <= 0) break;
 
+        let drawn = 0;
         if (i === BASE_PETS.length - 1) {
-          BASE_PETS[i].count += remainingEggs;
-          break;
+          drawn = remainingEggs;
+          remainingEggs = 0;
+        } else {
+          const conditionalP = Math.min(1, BASE_PETS[i].prob / remainingProbability);
+          drawn = sampleBinomial(remainingEggs, conditionalP);
+          remainingEggs -= drawn;
+          remainingProbability -= BASE_PETS[i].prob;
         }
 
-        const conditionalP = Math.min(1, BASE_PETS[i].prob / remainingProbability);
-        const drawn = sampleBinomial(remainingEggs, conditionalP);
-
-        BASE_PETS[i].count += drawn;
-        remainingEggs -= drawn;
-        remainingProbability -= BASE_PETS[i].prob;
+        if (drawn > 0) {
+          BASE_PETS[i].count += drawn;
+          rollVariantsForPet(BASE_PETS[i], drawn);
+        }
       }
 
       totalEggs += amount;
@@ -537,15 +671,67 @@
 
     function resetStats() {
       totalEggs = 0;
-      BASE_PETS.forEach(p => (p.count = 0));
+      BASE_PETS.forEach(p => {
+        p.count = 0;
+        p.variants = createEmptyVariants();
+      });
       render();
+    }
+
+    function formatVariantsCell(pet) {
+      const v = pet.variants;
+      const parts = [];
+
+      if (v.shiny > 0) {
+        parts.push(`<span class="var-tag var-shiny">Shiny: ${v.shiny.toLocaleString()}</span>`);
+      }
+      if (v.mythic > 0) {
+        parts.push(`<span class="var-tag var-mythic">Mythic: ${v.mythic.toLocaleString()}</span>`);
+      }
+      if (v.xl > 0) {
+        parts.push(`<span class="var-tag var-xl">XL: ${v.xl.toLocaleString()}</span>`);
+      }
+      if (v.superLegendary > 0) {
+        parts.push(`<span class="var-tag var-sl">Super Leg: ${v.superLegendary.toLocaleString()}</span>`);
+      }
+
+      const combos = [];
+      if (v.shinyMythic > 0) combos.push(`S+M: ${v.shinyMythic.toLocaleString()}`);
+      if (v.shinyXl > 0) combos.push(`S+XL: ${v.shinyXl.toLocaleString()}`);
+      if (v.mythicXl > 0) combos.push(`M+XL: ${v.mythicXl.toLocaleString()}`);
+      if (v.shinyMythicXl > 0) combos.push(`S+M+XL: ${v.shinyMythicXl.toLocaleString()}`);
+
+      if (combos.length > 0) {
+        parts.push(`<div>(${combos.join(", ")})</div>`);
+      }
+
+      if (parts.length === 0) {
+        const eligible = [];
+        eligible.push("Shiny 1/40");
+        if (canBeMythic(pet)) eligible.push("Mythic 1/100");
+        eligible.push(`XL 1/${Math.round(1 / getXlChance(pet)).toLocaleString()}`);
+        if (canBeSuperLegendary(pet)) eligible.push("Super Leg 1/1,000");
+        return `<span>${eligible.join(" • ")}</span>`;
+      }
+
+      return parts.join("");
     }
 
     function render() {
       document.getElementById("totalHatched").textContent = totalEggs.toLocaleString();
 
       let rarest = null;
+      let totalShiny = 0;
+      let totalMythic = 0;
+      let totalXl = 0;
+      let totalSl = 0;
+
       for (const pet of BASE_PETS) {
+        totalShiny += pet.variants.shiny;
+        totalMythic += pet.variants.mythic;
+        totalXl += pet.variants.xl;
+        totalSl += pet.variants.superLegendary;
+
         if (pet.count > 0) {
           if (
             !rarest ||
@@ -556,6 +742,10 @@
           }
         }
       }
+
+      document.getElementById("variantSummary").textContent =
+        `${totalShiny.toLocaleString()} / ${totalMythic.toLocaleString()} / ${totalXl.toLocaleString()}`;
+      document.getElementById("slSummary").textContent = totalSl.toLocaleString();
 
       const rarestEl = document.getElementById("rarestPull");
       if (rarest) {
@@ -575,6 +765,7 @@
             <td><span class="badge r-${pet.rarity}">${pet.rarity}</span></td>
             <td class="num">${formatOdds(pet.prob)}</td>
             <td class="num">${pet.count.toLocaleString()}</td>
+            <td class="variants-cell">${formatVariantsCell(pet)}</td>
           </tr>
         `;
       }).join("");
