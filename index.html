@@ -98,6 +98,65 @@
       white-space: nowrap;
     }
 
+    .bounty-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .bounty-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #12151d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .bounty-toggle:hover {
+      border-color: #475569;
+    }
+
+    .bounty-toggle.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .bounty-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .bounty-left input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .bounty-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bounty-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: right;
+      white-space: nowrap;
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -251,6 +310,19 @@
       text-transform: capitalize;
     }
 
+    .bounty-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      vertical-align: middle;
+    }
+
     .highlight-row {
       background: rgba(244, 114, 182, 0.08);
     }
@@ -260,7 +332,7 @@
   <div class="container">
     <header>
       <h1>Hollygala Egg Simulator</h1>
-      <p>BGSI luck &amp; configurable 1/x variant odds</p>
+      <p>BGSI luck, bounties &amp; configurable 1/x variant odds</p>
     </header>
 
     <div class="panel">
@@ -287,6 +359,11 @@
           <input type="number" id="voidLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
         </div>
       </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Active Bounty Pets (No Secret Luck • Receives General Luck)</div>
+      <div class="bounty-grid" id="bountyList"></div>
     </div>
 
     <div class="panel">
@@ -382,7 +459,6 @@
 
     const DEFAULT_SECRET_XL_DENOM = 500;
 
-    // Default 1/x denominators for XL by rarity
     const BASE_XL_DENOM_BY_RARITY = {
       common: 500000,
       unique: 350000,
@@ -395,26 +471,35 @@
       void: 500
     };
 
-    const RAW_PETS = [
-      { name: "Hollygala Wolf",   rarity: "common",    rawChance: 0.66,               tierRank: 1, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
-      { name: "Hollygala Deer",   rarity: "rare",      rawChance: 0.30,               tierRank: 2, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
-      { name: "Hollygala Demon",  rarity: "epic",      rawChance: 0.04,               tierRank: 3, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
-      { name: "Welcoming Wreath", rarity: "legendary", rawChance: 1 / 66700,         tierRank: 4, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
-      { name: "Cozy Mellow",      rarity: "legendary", rawChance: 1 / 2500000,       tierRank: 4, celestial: false, void: false, hasMythic: true,  tier3Legendary: true  },
-      { name: "Hot Cocoa",        rarity: "secret",    rawChance: 1 / 2500000000,    tierRank: 5, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
-      { name: "Cozy Ornament",    rarity: "celestial", rawChance: 1 / 25000000000,   tierRank: 6, celestial: true,  void: false, hasMythic: true,  tier3Legendary: false },
-      { name: "Festive Bell",     rarity: "celestial", rawChance: 1 / 50000000000,   tierRank: 6, celestial: true,  void: false, hasMythic: true,  tier3Legendary: false },
-      { name: "The Nutcracker",   rarity: "infinity",  rawChance: 1 / 1250000000000, tierRank: 7, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
-      { name: "Festivia",         rarity: "infinity",  rawChance: 1 / 2500000000000, tierRank: 7, celestial: false, void: false, hasMythic: true,  tier3Legendary: false },
-      { name: "VOID MORNINGSTAR", rarity: "infinity",  rawChance: 1 / 4000000000000, tierRank: 7, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
-      { name: "VOID MONSTER",     rarity: "void",      rawChance: 1 / 4000000000000, tierRank: 8, celestial: false, void: true,  hasMythic: false, tier3Legendary: false }
+    const RAW_EGG_PETS = [
+      { id: "hollygala-wolf",   name: "Hollygala Wolf",   rarity: "common",    rawChance: 0.66,                tierRank: 1, celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+      { id: "hollygala-deer",   name: "Hollygala Deer",   rarity: "rare",      rawChance: 0.30,                tierRank: 2, celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+      { id: "hollygala-demon",  name: "Hollygala Demon",  rarity: "epic",      rawChance: 0.04,                tierRank: 3, celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+      { id: "welcoming-wreath", name: "Welcoming Wreath", rarity: "legendary", rawChance: 1 / 66700,          tierRank: 4, celestial: false, void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+      { id: "cozy-mellow",      name: "Cozy Mellow",      rarity: "legendary", rawChance: 1 / 2500000,        tierRank: 4, celestial: false, void: false, hasMythic: true,  tier3Legendary: true,  isBounty: false },
+      { id: "hot-cocoa",        name: "Hot Cocoa",        rarity: "secret",    rawChance: 1 / 2500000000,     tierRank: 5, celestial: false, void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+      { id: "cozy-ornament",    name: "Cozy Ornament",    rarity: "celestial", rawChance: 1 / 25000000000,    tierRank: 6, celestial: true,  void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+      { id: "festive-bell",     name: "Festive Bell",     rarity: "celestial", rawChance: 1 / 50000000000,    tierRank: 6, celestial: true,  void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+      { id: "the-nutcracker",   name: "The Nutcracker",   rarity: "infinity",  rawChance: 1 / 1250000000000,  tierRank: 7, celestial: false, void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+      { id: "festivia",         name: "Festivia",         rarity: "infinity",  rawChance: 1 / 2500000000000,  tierRank: 7, celestial: false, void: false, hasMythic: true,  tier3Legendary: false, isBounty: false },
+      { id: "void-morningstar", name: "VOID MORNINGSTAR", rarity: "infinity",  rawChance: 1 / 4000000000000,  tierRank: 7, celestial: false, void: false, hasMythic: false, tier3Legendary: false, isBounty: false },
+      { id: "void-monster",     name: "VOID MONSTER",     rarity: "void",      rawChance: 1 / 4000000000000,  tierRank: 8, celestial: false, void: true,  hasMythic: false, tier3Legendary: false, isBounty: false }
     ];
 
-    const lockedBaseSum = RAW_PETS
+    const BOUNTY_CANDIDATES = [
+      { id: "bounty-snowflake-specter",      name: "Snowflake Specter",      rarity: "secret",    rawChance: 1 / 5000000000,   displayBase: "1 in 5B",   tierRank: 5, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+      { id: "bounty-nightfall",                name: "Nightfall",                rarity: "infinity",  rawChance: 1 / 50000000000,  displayBase: "1 in 50B",  tierRank: 7, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+      { id: "bounty-arctic-tundra",            name: "Arctic Tundra",            rarity: "celestial", rawChance: 1 / 25000000000,  displayBase: "1 in 25B",  tierRank: 6, celestial: true,  void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+      { id: "bounty-og-xmas-bell",             name: "OG Xmas Bell",             rarity: "celestial", rawChance: 1 / 40000000000,  displayBase: "1 in 40B",  tierRank: 6, celestial: true,  void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+      { id: "bounty-og-peppermint-leviathan",name: "OG Peppermint Leviathan",rarity: "infinity",  rawChance: 1 / 100000000000, displayBase: "1 in 100B", tierRank: 7, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false },
+      { id: "bounty-og-frosted-dreamer",       name: "OG Frosted Dreamer",       rarity: "secret",    rawChance: 1 / 2500000000,   displayBase: "1 in 2.5B", tierRank: 5, celestial: false, void: false, hasMythic: true, tier3Legendary: false, isBounty: true, enabled: false }
+    ];
+
+    const lockedBaseSum = RAW_EGG_PETS
       .filter(p => !SUB_LEGENDARY_RARITIES.has(p.rarity))
       .reduce((sum, p) => sum + p.rawChance, 0);
 
-    const subLegendBaseSum = RAW_PETS
+    const subLegendBaseSum = RAW_EGG_PETS
       .filter(p => SUB_LEGENDARY_RARITIES.has(p.rarity))
       .reduce((sum, p) => sum + p.rawChance, 0);
 
@@ -433,25 +518,54 @@
       };
     }
 
-    const BASE_PETS = RAW_PETS.map(pet => ({
-      ...pet,
-      baseChance: SUB_LEGENDARY_RARITIES.has(pet.rarity)
-        ? (pet.rawChance / subLegendBaseSum) * baseRemainingProb
-        : pet.rawChance,
-      prob: 0,
-      count: 0,
-      variants: createEmptyVariants()
-    }));
+    // Track cumulative counts & variants by pet ID across bounty toggles
+    const petTracker = new Map();
+    for (const p of [...RAW_EGG_PETS, ...BOUNTY_CANDIDATES]) {
+      petTracker.set(p.id, { count: 0, variants: createEmptyVariants() });
+    }
+
+    let ACTIVE_PETS = [];
+
+    function buildActivePoolItems() {
+      const eggItems = RAW_EGG_PETS.map(pet => ({
+        ...pet,
+        baseChance: SUB_LEGENDARY_RARITIES.has(pet.rarity)
+          ? (pet.rawChance / subLegendBaseSum) * baseRemainingProb
+          : pet.rawChance
+      }));
+
+      const activeBounties = BOUNTY_CANDIDATES
+        .filter(b => b.enabled)
+        .map(b => ({
+          ...b,
+          baseChance: b.rawChance
+        }));
+
+      return [...eggItems, ...activeBounties].map(item => {
+        const saved = petTracker.get(item.id) || { count: 0, variants: createEmptyVariants() };
+        return {
+          ...item,
+          prob: 0,
+          count: saved.count,
+          variants: saved.variants
+        };
+      });
+    }
 
     function isCelestialPet(pet) {
-      return Boolean(
-        !pet?.void &&
-        (pet?.celestial || (pet?.rarity === "secret" && pet?.baseChance <= 4e-11))
-      );
+      return Boolean(!pet?.void && (pet?.celestial || pet?.rarity === "celestial"));
     }
 
     function isVoidPet(pet) {
-      return Boolean(pet?.void);
+      return Boolean(pet?.void || pet?.rarity === "void");
+    }
+
+    function isSecretPlusPet(pet) {
+      return Boolean(
+        SECRET_PLUS_RARITIES.has(pet?.rarity) ||
+        isCelestialPet(pet) ||
+        isVoidPet(pet)
+      );
     }
 
     function canBeMythic(pet) {
@@ -481,8 +595,7 @@
         mythicChance: 1 / mythicDenom,
         slChance: 1 / slDenom,
         secretXlChance,
-        xlScaleFactor,
-        xlSecretDenom
+        xlScaleFactor
       };
     }
 
@@ -502,7 +615,6 @@
       return "1/" + Math.round(denom * 100) / 100;
     }
 
-    // Ported from petUtils.js applyMultiplierToPool
     function applyMultiplierToPool(pool, multiplier, matchFn, protectFn = null) {
       let totalIncrease = 0;
 
@@ -534,7 +646,6 @@
       return next;
     }
 
-    // Ported from petUtils.js normalizeEgg
     function normalizePoolWithStats(items, stats) {
       let pool = items.map(p => ({
         ...p,
@@ -543,12 +654,11 @@
 
       const rarity = item => item.rarity;
       const isEpic = item => rarity(item) === "epic";
-      const isLegendaryOrSecret = item =>
-        rarity(item) === "legendary" ||
-        rarity(item) === "secret" ||
-        rarity(item) === "infinity";
-      const isSecret = item =>
-        rarity(item) === "secret" || rarity(item) === "infinity";
+      const isLegendaryOrSecretPlus = item =>
+        rarity(item) === "legendary" || isSecretPlusPet(item);
+      // Bounties never receive Secret Luck; Secret+ includes Secret, Celestial, Infinity, Void
+      const isSecretPlusEligible = item =>
+        !item?.isBounty && isSecretPlusPet(item);
       const isInfinity = item => rarity(item) === "infinity";
       const protectInfinity = item => item?.rarity === "infinity";
 
@@ -563,18 +673,19 @@
         pool,
         epicLuck,
         isEpic,
-        item => isLegendaryOrSecret(item) || protectInfinity(item)
+        item => isLegendaryOrSecretPlus(item) || protectInfinity(item)
       );
 
+      // General luck applies to Legendary, Secret+, and active Bounties
       pool = applyMultiplierToPool(
         pool,
         luck,
-        isLegendaryOrSecret,
+        isLegendaryOrSecretPlus,
         null
       );
 
       if (secretLuck > 1) {
-        pool = applyMultiplierToPool(pool, secretLuck, isSecret, null);
+        pool = applyMultiplierToPool(pool, secretLuck, isSecretPlusEligible, null);
       }
 
       if (infinityLuck > 1) {
@@ -608,11 +719,33 @@
       };
     }
 
+    function toggleBounty(bountyId) {
+      const target = BOUNTY_CANDIDATES.find(b => b.id === bountyId);
+      if (!target) return;
+      target.enabled = !target.enabled;
+      recalculatePool();
+    }
+
+    function renderBountyControls() {
+      const container = document.getElementById("bountyList");
+      container.innerHTML = BOUNTY_CANDIDATES.map(b => `
+        <label class="bounty-toggle ${b.enabled ? "active" : ""}">
+          <span class="bounty-left">
+            <input type="checkbox" ${b.enabled ? "checked" : ""} onchange="toggleBounty('${b.id}')" />
+            <span class="bounty-name r-${b.rarity}">${b.name}</span>
+          </span>
+          <span class="bounty-meta">
+            <div>${b.rarity}</div>
+            <div>${b.displayBase}</div>
+          </span>
+        </label>
+      `).join("");
+    }
+
     function recalculatePool() {
-      const normalized = normalizePoolWithStats(BASE_PETS, readLuckStats());
-      for (let i = 0; i < BASE_PETS.length; i++) {
-        BASE_PETS[i].prob = normalized[i].prob;
-      }
+      const items = buildActivePoolItems();
+      ACTIVE_PETS = normalizePoolWithStats(items, readLuckStats());
+      renderBountyControls();
       render();
     }
 
@@ -716,23 +849,23 @@
       let remainingEggs = amount;
       let remainingProbability = 1.0;
 
-      for (let i = 0; i < BASE_PETS.length; i++) {
+      for (let i = 0; i < ACTIVE_PETS.length; i++) {
         if (remainingEggs <= 0) break;
 
         let drawn = 0;
-        if (i === BASE_PETS.length - 1) {
+        if (i === ACTIVE_PETS.length - 1) {
           drawn = remainingEggs;
           remainingEggs = 0;
         } else {
-          const conditionalP = Math.min(1, BASE_PETS[i].prob / remainingProbability);
+          const conditionalP = Math.min(1, ACTIVE_PETS[i].prob / remainingProbability);
           drawn = sampleBinomial(remainingEggs, conditionalP);
           remainingEggs -= drawn;
-          remainingProbability -= BASE_PETS[i].prob;
+          remainingProbability -= ACTIVE_PETS[i].prob;
         }
 
         if (drawn > 0) {
-          BASE_PETS[i].count += drawn;
-          rollVariantsForPet(BASE_PETS[i], drawn, rates);
+          ACTIVE_PETS[i].count += drawn;
+          rollVariantsForPet(ACTIVE_PETS[i], drawn, rates);
         }
       }
 
@@ -750,11 +883,11 @@
 
     function resetStats() {
       totalEggs = 0;
-      BASE_PETS.forEach(p => {
-        p.count = 0;
-        p.variants = createEmptyVariants();
-      });
-      render();
+      for (const [, entry] of petTracker.entries()) {
+        entry.count = 0;
+        entry.variants = createEmptyVariants();
+      }
+      recalculatePool();
     }
 
     function getPullRarityScore(pet, variantLabel, rates) {
@@ -776,7 +909,7 @@
     function findRarestPull(rates) {
       let best = null;
 
-      for (const pet of BASE_PETS) {
+      for (const pet of ACTIVE_PETS) {
         if (pet.count <= 0) continue;
 
         const v = pet.variants;
@@ -855,7 +988,7 @@
       let totalXl = 0;
       let totalSl = 0;
 
-      for (const pet of BASE_PETS) {
+      for (const pet of ACTIVE_PETS) {
         totalShiny += pet.variants.shiny;
         totalMythic += pet.variants.mythic;
         totalXl += pet.variants.xl;
@@ -877,11 +1010,12 @@
       }
 
       const tbody = document.getElementById("resultsTable");
-      tbody.innerHTML = BASE_PETS.map(pet => {
+      tbody.innerHTML = ACTIVE_PETS.map(pet => {
         const isHighPull = pet.tierRank >= 5 && pet.count > 0;
+        const bountyBadge = pet.isBounty ? `<span class="bounty-badge">Bounty</span>` : "";
         return `
           <tr class="${isHighPull ? "highlight-row" : ""}">
-            <td class="r-${pet.rarity}">${pet.name}</td>
+            <td class="r-${pet.rarity}">${pet.name}${bountyBadge}</td>
             <td><span class="badge r-${pet.rarity}">${pet.rarity}</span></td>
             <td class="num">${formatOdds(pet.prob)}</td>
             <td class="num">${pet.count.toLocaleString()}</td>
