@@ -31,7 +31,7 @@
 
     .container {
       width: 100%;
-      max-width: 840px;
+      max-width: 880px;
     }
 
     header {
@@ -56,6 +56,33 @@
       border-radius: 12px;
       padding: 18px;
       margin-bottom: 18px;
+    }
+
+    .panel-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .luck-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+
+    .luck-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .luck-field label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .controls {
@@ -102,9 +129,13 @@
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 8px;
-      padding: 10px 12px;
-      width: 145px;
+      padding: 9px 11px;
       font-size: 0.95rem;
+      width: 100%;
+    }
+
+    .custom-group input[type="number"] {
+      width: 145px;
     }
 
     .stats-bar {
@@ -164,14 +195,14 @@
     }
 
     /* Rarity Colors */
-    .r-Common { color: #cbd5e1; }
-    .r-Rare { color: #60a5fa; }
-    .r-Epic { color: #c084fc; }
-    .r-Legendary { color: #fbbf24; font-weight: 600; }
-    .r-Secret { color: #f43f5e; font-weight: 700; }
-    .r-Celestial { color: #22d3ee; font-weight: 700; }
-    .r-Void { color: #a855f7; font-weight: 700; }
-    .r-Infinity { color: #f472b6; font-weight: 800; }
+    .r-common { color: #cbd5e1; }
+    .r-rare { color: #60a5fa; }
+    .r-epic { color: #c084fc; }
+    .r-legendary { color: #fbbf24; font-weight: 600; }
+    .r-secret { color: #f43f5e; font-weight: 700; }
+    .r-celestial { color: #22d3ee; font-weight: 700; }
+    .r-void { color: #a855f7; font-weight: 700; }
+    .r-infinity { color: #f472b6; font-weight: 800; }
 
     .badge {
       display: inline-block;
@@ -180,6 +211,7 @@
       font-size: 0.75rem;
       font-weight: 600;
       background: rgba(255, 255, 255, 0.06);
+      text-transform: capitalize;
     }
 
     .highlight-row {
@@ -191,8 +223,34 @@
   <div class="container">
     <header>
       <h1>Hollygala Egg Simulator</h1>
-      <p>Base luck (1x) • Standard pets only</p>
+      <p>BGSI luck &amp; pool normalization • Standard pets only</p>
     </header>
+
+    <div class="panel">
+      <div class="panel-title">Luck Multipliers</div>
+      <div class="luck-grid">
+        <div class="luck-field">
+          <label for="luckInput">Luck (Epic max 4x)</label>
+          <input type="number" id="luckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
+        </div>
+        <div class="luck-field">
+          <label for="secretLuckInput">Secret Luck</label>
+          <input type="number" id="secretLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
+        </div>
+        <div class="luck-field">
+          <label for="celestialLuckInput">Celestial Luck</label>
+          <input type="number" id="celestialLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
+        </div>
+        <div class="luck-field">
+          <label for="infinityLuckInput">Infinity Luck</label>
+          <input type="number" id="infinityLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
+        </div>
+        <div class="luck-field">
+          <label for="voidLuckInput">Void Luck</label>
+          <input type="number" id="voidLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
+        </div>
+      </div>
+    </div>
 
     <div class="panel">
       <div class="controls">
@@ -226,7 +284,7 @@
           <tr>
             <th>Pet</th>
             <th>Rarity</th>
-            <th class="num">Odds</th>
+            <th class="num">Effective Odds</th>
             <th class="num">Hatched</th>
           </tr>
         </thead>
@@ -236,47 +294,177 @@
   </div>
 
   <script>
-    // Ordered from most common to rarest (index 0 = most common, last index = rarest)
-    // Pets below Legendary (Common, Rare, Epic) are proportionally scaled so total = 100%.
+    const SUB_LEGENDARY_RARITIES = new Set(["common", "unique", "rare", "epic"]);
+
+    // Raw drop rates from demand.gg / egg pool, with sub-legendary rarities
+    // proportionally scaled so base probabilities sum to 1.0 before luck multipliers.
     const RAW_PETS = [
-      { name: "Hollygala Wolf",   rarity: "Common",    rawChance: 0.66,             displayOdds: "66% (adj.)",      tierRank: 1 },
-      { name: "Hollygala Deer",   rarity: "Rare",      rawChance: 0.30,             displayOdds: "30% (adj.)",      tierRank: 2 },
-      { name: "Hollygala Demon",  rarity: "Epic",      rawChance: 0.04,             displayOdds: "4% (adj.)",       tierRank: 3 },
-      { name: "Welcoming Wreath", rarity: "Legendary", rawChance: 1 / 66700,        displayOdds: "1 in 66.7K",      tierRank: 4 },
-      { name: "Cozy Mellow",      rarity: "Legendary", rawChance: 1 / 2500000,      displayOdds: "1 in 2.5M",       tierRank: 4 },
-      { name: "Hot Cocoa",        rarity: "Secret",    rawChance: 1 / 2500000000,   displayOdds: "1 in 2.5B",       tierRank: 5 },
-      { name: "Cozy Ornament",    rarity: "Celestial", rawChance: 1 / 25000000000,  displayOdds: "1 in 25B",        tierRank: 6 },
-      { name: "Festive Bell",     rarity: "Celestial", rawChance: 1 / 50000000000,  displayOdds: "1 in 50B",        tierRank: 6 },
-      { name: "The Nutcracker",   rarity: "Infinity",  rawChance: 1 / 1250000000000, displayOdds: "1 in 1.25T",      tierRank: 7 },
-      { name: "Festivia",         rarity: "Infinity",  rawChance: 1 / 2500000000000, displayOdds: "1 in 2.5T",       tierRank: 7 },
-      { name: "VOID MORNINGSTAR", rarity: "Infinity",  rawChance: 1 / 4000000000000, displayOdds: "1 in 4T",         tierRank: 7 },
-      { name: "VOID MONSTER",     rarity: "Void",      rawChance: 1 / 4000000000000, displayOdds: "1 in 4T",         tierRank: 8 }
+      { name: "Hollygala Wolf",   rarity: "common",    rawChance: 0.66,               tierRank: 1, celestial: false, void: false },
+      { name: "Hollygala Deer",   rarity: "rare",      rawChance: 0.30,               tierRank: 2, celestial: false, void: false },
+      { name: "Hollygala Demon",  rarity: "epic",      rawChance: 0.04,               tierRank: 3, celestial: false, void: false },
+      { name: "Welcoming Wreath", rarity: "legendary", rawChance: 1 / 66700,         tierRank: 4, celestial: false, void: false },
+      { name: "Cozy Mellow",      rarity: "legendary", rawChance: 1 / 2500000,       tierRank: 4, celestial: false, void: false },
+      { name: "Hot Cocoa",        rarity: "secret",    rawChance: 1 / 2500000000,    tierRank: 5, celestial: false, void: false },
+      { name: "Cozy Ornament",    rarity: "celestial", rawChance: 1 / 25000000000,   tierRank: 6, celestial: true,  void: false },
+      { name: "Festive Bell",     rarity: "celestial", rawChance: 1 / 50000000000,   tierRank: 6, celestial: true,  void: false },
+      { name: "The Nutcracker",   rarity: "infinity",  rawChance: 1 / 1250000000000, tierRank: 7, celestial: false, void: false },
+      { name: "Festivia",         rarity: "infinity",  rawChance: 1 / 2500000000000, tierRank: 7, celestial: false, void: false },
+      { name: "VOID MORNINGSTAR", rarity: "infinity",  rawChance: 1 / 4000000000000, tierRank: 7, celestial: false, void: false },
+      { name: "VOID MONSTER",     rarity: "void",      rawChance: 1 / 4000000000000, tierRank: 8, celestial: false, void: true  }
     ];
 
-    const SUB_LEGENDARY_RARITIES = new Set(["Common", "Rare", "Epic"]);
-
-    // Keep Legendary and above at their exact rates; scale Common, Rare, and Epic
-    const lockedTierSum = RAW_PETS
+    const lockedBaseSum = RAW_PETS
       .filter(p => !SUB_LEGENDARY_RARITIES.has(p.rarity))
       .reduce((sum, p) => sum + p.rawChance, 0);
 
-    const subLegendRawSum = RAW_PETS
+    const subLegendBaseSum = RAW_PETS
       .filter(p => SUB_LEGENDARY_RARITIES.has(p.rarity))
       .reduce((sum, p) => sum + p.rawChance, 0);
 
-    const remainingProb = Math.max(0, 1 - lockedTierSum);
+    const baseRemainingProb = Math.max(0, 1 - lockedBaseSum);
 
-    const PETS = RAW_PETS.map(pet => {
-      const prob = SUB_LEGENDARY_RARITIES.has(pet.rarity)
-        ? (pet.rawChance / subLegendRawSum) * remainingProb
-        : pet.rawChance;
+    const BASE_PETS = RAW_PETS.map(pet => ({
+      ...pet,
+      baseChance: SUB_LEGENDARY_RARITIES.has(pet.rarity)
+        ? (pet.rawChance / subLegendBaseSum) * baseRemainingProb
+        : pet.rawChance,
+      prob: 0,
+      count: 0
+    }));
 
+    function isCelestialPet(pet) {
+      return Boolean(
+        !pet?.void &&
+        (pet?.celestial || (pet?.rarity === "secret" && pet?.baseChance <= 4e-11))
+      );
+    }
+
+    function isVoidPet(pet) {
+      return Boolean(pet?.void);
+    }
+
+    // Ported from petUtils.js applyMultiplierToPool
+    function applyMultiplierToPool(pool, multiplier, matchFn, protectFn = null) {
+      let totalIncrease = 0;
+
+      const next = pool.map(item => {
+        if (matchFn(item)) {
+          const old = item.rawChance;
+          const updated = old * multiplier;
+          totalIncrease += updated - old;
+          return { ...item, rawChance: updated };
+        }
+        return { ...item };
+      });
+
+      const candidates = [];
+      for (let i = 0; i < pool.length; i++) {
+        const item = pool[i];
+        if (!matchFn(item) && protectFn && !protectFn(item)) {
+          candidates.push(i);
+        }
+      }
+
+      if (totalIncrease > 0 && candidates.length > 0) {
+        const reduction = totalIncrease / candidates.length;
+        for (const i of candidates) {
+          next[i].rawChance = Math.max(0, next[i].rawChance - reduction);
+        }
+      }
+
+      return next;
+    }
+
+    // Ported from petUtils.js normalizeEgg (without trueLuck / variants)
+    function normalizePoolWithStats(items, stats) {
+      let pool = items.map(p => ({
+        ...p,
+        rawChance: p.baseChance
+      }));
+
+      const rarity = item => item.rarity;
+      const isEpic = item => rarity(item) === "epic";
+      const isLegendaryOrSecret = item =>
+        rarity(item) === "legendary" ||
+        rarity(item) === "secret" ||
+        rarity(item) === "infinity";
+      const isSecret = item =>
+        rarity(item) === "secret" || rarity(item) === "infinity";
+      const isInfinity = item => rarity(item) === "infinity";
+      const protectInfinity = item => item?.rarity === "infinity";
+
+      const luck = Math.max(0, Number(stats.luck) || 0);
+      const secretLuck = Math.max(0, Number(stats.secretLuck) || 0);
+      const infinityLuck = Math.max(0, Number(stats.infinityLuck) || 0);
+      const voidLuck = Math.max(0, Number(stats.voidLuck) || 0);
+      const celestialLuck = Math.max(0, Number(stats.celestialLuck) || 0);
+      const epicLuck = Math.min(luck, 4);
+
+      pool = applyMultiplierToPool(
+        pool,
+        epicLuck,
+        isEpic,
+        item => isLegendaryOrSecret(item) || protectInfinity(item)
+      );
+
+      pool = applyMultiplierToPool(
+        pool,
+        luck,
+        isLegendaryOrSecret,
+        null
+      );
+
+      if (secretLuck > 1) {
+        pool = applyMultiplierToPool(pool, secretLuck, isSecret, null);
+      }
+
+      if (infinityLuck > 1) {
+        pool = applyMultiplierToPool(pool, infinityLuck, isInfinity, null);
+      }
+
+      if (voidLuck > 1) {
+        pool = applyMultiplierToPool(pool, voidLuck, isVoidPet, null);
+      }
+
+      if (celestialLuck > 1) {
+        pool = applyMultiplierToPool(pool, celestialLuck, isCelestialPet, null);
+      }
+
+      let total = pool.reduce((sum, i) => sum + i.rawChance, 0);
+      if (!(total > 0)) total = 1;
+
+      return pool.map(item => ({
+        ...item,
+        prob: item.rawChance / total
+      }));
+    }
+
+    function readLuckStats() {
       return {
-        ...pet,
-        prob,
-        count: 0
+        luck: Number(document.getElementById("luckInput").value),
+        secretLuck: Number(document.getElementById("secretLuckInput").value),
+        celestialLuck: Number(document.getElementById("celestialLuckInput").value),
+        infinityLuck: Number(document.getElementById("infinityLuckInput").value),
+        voidLuck: Number(document.getElementById("voidLuckInput").value)
       };
-    });
+    }
+
+    function recalculatePool() {
+      const normalized = normalizePoolWithStats(BASE_PETS, readLuckStats());
+      for (let i = 0; i < BASE_PETS.length; i++) {
+        BASE_PETS[i].prob = normalized[i].prob;
+      }
+      render();
+    }
+
+    function formatOdds(prob) {
+      if (!(prob > 0)) return "0%";
+      if (prob >= 0.0001) {
+        return (prob * 100).toFixed(2) + "%";
+      }
+      const oneIn = Math.round(1 / prob);
+      return "1 in " + oneIn.toLocaleString();
+    }
 
     let totalEggs = 0;
 
@@ -319,20 +507,20 @@
       let remainingEggs = amount;
       let remainingProbability = 1.0;
 
-      for (let i = 0; i < PETS.length; i++) {
+      for (let i = 0; i < BASE_PETS.length; i++) {
         if (remainingEggs <= 0) break;
 
-        if (i === PETS.length - 1) {
-          PETS[i].count += remainingEggs;
+        if (i === BASE_PETS.length - 1) {
+          BASE_PETS[i].count += remainingEggs;
           break;
         }
 
-        const conditionalP = Math.min(1, PETS[i].prob / remainingProbability);
+        const conditionalP = Math.min(1, BASE_PETS[i].prob / remainingProbability);
         const drawn = sampleBinomial(remainingEggs, conditionalP);
 
-        PETS[i].count += drawn;
+        BASE_PETS[i].count += drawn;
         remainingEggs -= drawn;
-        remainingProbability -= PETS[i].prob;
+        remainingProbability -= BASE_PETS[i].prob;
       }
 
       totalEggs += amount;
@@ -349,16 +537,15 @@
 
     function resetStats() {
       totalEggs = 0;
-      PETS.forEach(p => (p.count = 0));
+      BASE_PETS.forEach(p => (p.count = 0));
       render();
     }
 
     function render() {
       document.getElementById("totalHatched").textContent = totalEggs.toLocaleString();
 
-      // Pick rarest hatched pet by tierRank (and index order for ties)
       let rarest = null;
-      for (const pet of PETS) {
+      for (const pet of BASE_PETS) {
         if (pet.count > 0) {
           if (
             !rarest ||
@@ -380,24 +567,20 @@
       }
 
       const tbody = document.getElementById("resultsTable");
-      tbody.innerHTML = PETS.map(pet => {
+      tbody.innerHTML = BASE_PETS.map(pet => {
         const isHighPull = pet.tierRank >= 5 && pet.count > 0;
-        const pct = (pet.prob * 100) >= 0.01
-          ? (pet.prob * 100).toFixed(2) + "%"
-          : pet.displayOdds;
-
         return `
           <tr class="${isHighPull ? "highlight-row" : ""}">
             <td class="r-${pet.rarity}">${pet.name}</td>
             <td><span class="badge r-${pet.rarity}">${pet.rarity}</span></td>
-            <td class="num">${pct}</td>
+            <td class="num">${formatOdds(pet.prob)}</td>
             <td class="num">${pet.count.toLocaleString()}</td>
           </tr>
         `;
       }).join("");
     }
 
-    render();
+    recalculatePool();
   </script>
 </body>
 </html>
