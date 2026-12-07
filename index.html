@@ -362,11 +362,6 @@
     </div>
 
     <div class="panel">
-      <div class="panel-title">Active Bounty Pets (No Secret Luck • Receives General Luck)</div>
-      <div class="bounty-grid" id="bountyList"></div>
-    </div>
-
-    <div class="panel">
       <div class="panel-title">Variant Odds</div>
       <div class="input-grid">
         <div class="input-field">
@@ -394,10 +389,15 @@
           <label for="slDenomInput">Super Legendary Odds</label>
           <div class="denom-wrap">
             <span class="denom-prefix">1 /</span>
-            <input type="number" id="slDenomInput" value="1000" min="1" step="any" oninput="render()" />
+            <input type="number" id="slDenomInput" value="2500" min="1" step="any" oninput="render()" />
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Active Bounty Pets</div>
+      <div class="bounty-grid" id="bountyList"></div>
     </div>
 
     <div class="panel">
@@ -458,6 +458,7 @@
     const SECRET_PLUS_RARITIES = new Set(["secret", "celestial", "infinity", "void"]);
 
     const DEFAULT_SECRET_XL_DENOM = 500;
+    const DEFAULT_SL_DENOM = 2500;
 
     const BASE_XL_DENOM_BY_RARITY = {
       common: 500000,
@@ -518,13 +519,22 @@
       };
     }
 
-    // Track cumulative counts & variants by pet ID across bounty toggles
     const petTracker = new Map();
     for (const p of [...RAW_EGG_PETS, ...BOUNTY_CANDIDATES]) {
       petTracker.set(p.id, { count: 0, variants: createEmptyVariants() });
     }
 
     let ACTIVE_PETS = [];
+    let sessionRarestPull = null;
+
+    function sortByRarityOrder(pets) {
+      return [...pets].sort((a, b) => {
+        if (a.tierRank !== b.tierRank) {
+          return a.tierRank - b.tierRank;
+        }
+        return b.baseChance - a.baseChance;
+      });
+    }
 
     function buildActivePoolItems() {
       const eggItems = RAW_EGG_PETS.map(pet => ({
@@ -541,7 +551,7 @@
           baseChance: b.rawChance
         }));
 
-      return [...eggItems, ...activeBounties].map(item => {
+      const combined = [...eggItems, ...activeBounties].map(item => {
         const saved = petTracker.get(item.id) || { count: 0, variants: createEmptyVariants() };
         return {
           ...item,
@@ -550,6 +560,8 @@
           variants: saved.variants
         };
       });
+
+      return sortByRarityOrder(combined);
     }
 
     function isCelestialPet(pet) {
@@ -585,7 +597,7 @@
       const shinyDenom = readDenom("shinyDenomInput", 40);
       const mythicDenom = readDenom("mythicDenomInput", 100);
       const xlSecretDenom = readDenom("xlSecretDenomInput", DEFAULT_SECRET_XL_DENOM);
-      const slDenom = readDenom("slDenomInput", 1000);
+      const slDenom = readDenom("slDenomInput", DEFAULT_SL_DENOM);
 
       const secretXlChance = 1 / xlSecretDenom;
       const xlScaleFactor = secretXlChance / (1 / DEFAULT_SECRET_XL_DENOM);
@@ -656,7 +668,6 @@
       const isEpic = item => rarity(item) === "epic";
       const isLegendaryOrSecretPlus = item =>
         rarity(item) === "legendary" || isSecretPlusPet(item);
-      // Bounties never receive Secret Luck; Secret+ includes Secret, Celestial, Infinity, Void
       const isSecretPlusEligible = item =>
         !item?.isBounty && isSecretPlusPet(item);
       const isInfinity = item => rarity(item) === "infinity";
@@ -676,7 +687,6 @@
         item => isLegendaryOrSecretPlus(item) || protectInfinity(item)
       );
 
-      // General luck applies to Legendary, Secret+, and active Bounties
       pool = applyMultiplierToPool(
         pool,
         luck,
@@ -841,6 +851,52 @@
       pet.variants.mythicXl += mx;
     }
 
+    function getPullRarityScore(pet, variantLabel, rates) {
+      const baseRarityScore = pet.baseChance > 0 ? 1 / pet.baseChance : 1;
+      const pS = rates.shinyChance;
+      const pM = canBeMythic(pet) ? rates.mythicChance : 0;
+      const pX = getXlChance(pet, rates);
+      const pL = canBeSuperLegendary(pet) ? rates.slChance : 0;
+
+      let mult = 1;
+      if (variantLabel.includes("Shiny")) mult *= pS > 0 ? 1 / pS : 1;
+      if (variantLabel.includes("Mythic")) mult *= pM > 0 ? 1 / pM : 1;
+      if (variantLabel.includes("XL")) mult *= pX > 0 ? 1 / pX : 1;
+      if (variantLabel.includes("Super Legendary")) mult *= pL > 0 ? 1 / pL : 1;
+
+      return baseRarityScore * mult;
+    }
+
+    function updateSessionRarestFromPet(pet, rates) {
+      if (!pet || pet.count <= 0) return;
+
+      const v = pet.variants;
+      const candidates = [];
+
+      if (v.shinyMythicXl > 0) candidates.push("Shiny Mythic XL");
+      if (v.mythicXl > 0) candidates.push("Mythic XL");
+      if (v.shinyMythic > 0) candidates.push("Shiny Mythic");
+      if (v.mythic > 0) candidates.push("Mythic");
+      if (v.shinyXl > 0) candidates.push("Shiny XL");
+      if (v.superLegendary > 0) candidates.push("Super Legendary");
+      if (v.xl > 0) candidates.push("XL");
+      if (v.shiny > 0) candidates.push("Shiny");
+      candidates.push("");
+
+      for (const label of candidates) {
+        const score = getPullRarityScore(pet, label, rates);
+        if (!sessionRarestPull || score > sessionRarestPull.score) {
+          sessionRarestPull = {
+            name: pet.name,
+            rarity: pet.rarity,
+            label,
+            score,
+            display: label ? `${label} ${pet.name}` : pet.name
+          };
+        }
+      }
+    }
+
     function hatch(amount) {
       if (!Number.isFinite(amount) || amount < 1) return;
       amount = Math.floor(amount);
@@ -866,6 +922,7 @@
         if (drawn > 0) {
           ACTIVE_PETS[i].count += drawn;
           rollVariantsForPet(ACTIVE_PETS[i], drawn, rates);
+          updateSessionRarestFromPet(ACTIVE_PETS[i], rates);
         }
       }
 
@@ -883,62 +940,12 @@
 
     function resetStats() {
       totalEggs = 0;
+      sessionRarestPull = null;
       for (const [, entry] of petTracker.entries()) {
         entry.count = 0;
         entry.variants = createEmptyVariants();
       }
       recalculatePool();
-    }
-
-    function getPullRarityScore(pet, variantLabel, rates) {
-      const baseRarityScore = pet.baseChance > 0 ? 1 / pet.baseChance : 1;
-      const pS = rates.shinyChance;
-      const pM = canBeMythic(pet) ? rates.mythicChance : 0;
-      const pX = getXlChance(pet, rates);
-      const pL = canBeSuperLegendary(pet) ? rates.slChance : 0;
-
-      let mult = 1;
-      if (variantLabel.includes("Shiny")) mult *= pS > 0 ? 1 / pS : 1;
-      if (variantLabel.includes("Mythic")) mult *= pM > 0 ? 1 / pM : 1;
-      if (variantLabel.includes("XL")) mult *= pX > 0 ? 1 / pX : 1;
-      if (variantLabel.includes("Super Legendary")) mult *= pL > 0 ? 1 / pL : 1;
-
-      return baseRarityScore * mult;
-    }
-
-    function findRarestPull(rates) {
-      let best = null;
-
-      for (const pet of ACTIVE_PETS) {
-        if (pet.count <= 0) continue;
-
-        const v = pet.variants;
-        const candidates = [];
-
-        if (v.shinyMythicXl > 0) candidates.push("Shiny Mythic XL");
-        if (v.mythicXl > 0) candidates.push("Mythic XL");
-        if (v.shinyMythic > 0) candidates.push("Shiny Mythic");
-        if (v.mythic > 0) candidates.push("Mythic");
-        if (v.shinyXl > 0) candidates.push("Shiny XL");
-        if (v.superLegendary > 0) candidates.push("Super Legendary");
-        if (v.xl > 0) candidates.push("XL");
-        if (v.shiny > 0) candidates.push("Shiny");
-        candidates.push("");
-
-        for (const label of candidates) {
-          const score = getPullRarityScore(pet, label, rates);
-          if (!best || score > best.score) {
-            best = {
-              pet,
-              label,
-              score,
-              display: label ? `${label} ${pet.name}` : pet.name
-            };
-          }
-        }
-      }
-
-      return best;
     }
 
     function formatVariantsCell(pet, rates) {
@@ -993,17 +1000,17 @@
         totalMythic += pet.variants.mythic;
         totalXl += pet.variants.xl;
         totalSl += pet.variants.superLegendary;
+        updateSessionRarestFromPet(pet, rates);
       }
 
       document.getElementById("variantSummary").textContent =
         `${totalShiny.toLocaleString()} / ${totalMythic.toLocaleString()} / ${totalXl.toLocaleString()}`;
       document.getElementById("slSummary").textContent = totalSl.toLocaleString();
 
-      const rarest = findRarestPull(rates);
       const rarestEl = document.getElementById("rarestPull");
-      if (rarest) {
-        rarestEl.textContent = rarest.display;
-        rarestEl.className = "stat-value r-" + rarest.pet.rarity;
+      if (sessionRarestPull) {
+        rarestEl.textContent = sessionRarestPull.display;
+        rarestEl.className = "stat-value r-" + sessionRarestPull.rarity;
       } else {
         rarestEl.textContent = "None yet";
         rarestEl.className = "stat-value";
