@@ -67,22 +67,35 @@
       margin-bottom: 12px;
     }
 
-    .luck-grid {
+    .input-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
     }
 
-    .luck-field {
+    .input-field {
       display: flex;
       flex-direction: column;
       gap: 5px;
     }
 
-    .luck-field label {
+    .input-field label {
       font-size: 0.82rem;
       color: var(--muted);
       font-weight: 600;
+    }
+
+    .denom-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .denom-prefix {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
     }
 
     .controls {
@@ -140,7 +153,7 @@
 
     .stats-bar {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -161,7 +174,7 @@
     }
 
     .stat-value {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 700;
       margin-top: 4px;
     }
@@ -247,31 +260,65 @@
   <div class="container">
     <header>
       <h1>Hollygala Egg Simulator</h1>
-      <p>BGSI luck &amp; variants (Shiny, Mythic, XL, Super Legendary)</p>
+      <p>BGSI luck &amp; configurable 1/x variant odds</p>
     </header>
 
     <div class="panel">
       <div class="panel-title">Luck Multipliers</div>
-      <div class="luck-grid">
-        <div class="luck-field">
+      <div class="input-grid">
+        <div class="input-field">
           <label for="luckInput">Luck</label>
           <input type="number" id="luckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
         </div>
-        <div class="luck-field">
+        <div class="input-field">
           <label for="secretLuckInput">Secret Luck</label>
           <input type="number" id="secretLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
         </div>
-        <div class="luck-field">
+        <div class="input-field">
           <label for="celestialLuckInput">Celestial Luck</label>
           <input type="number" id="celestialLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
         </div>
-        <div class="luck-field">
+        <div class="input-field">
           <label for="infinityLuckInput">Infinity Luck</label>
           <input type="number" id="infinityLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
         </div>
-        <div class="luck-field">
+        <div class="input-field">
           <label for="voidLuckInput">Void Luck</label>
           <input type="number" id="voidLuckInput" value="1" min="0" step="any" oninput="recalculatePool()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Variant Odds (1 in X — Lower XL scales with Secret XL)</div>
+      <div class="input-grid">
+        <div class="input-field">
+          <label for="shinyDenomInput">Shiny Odds</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="shinyDenomInput" value="40" min="1" step="any" oninput="render()" />
+          </div>
+        </div>
+        <div class="input-field">
+          <label for="mythicDenomInput">Mythic Odds</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="mythicDenomInput" value="100" min="1" step="any" oninput="render()" />
+          </div>
+        </div>
+        <div class="input-field">
+          <label for="xlSecretDenomInput">XL Odds (Secret+)</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="xlSecretDenomInput" value="500" min="1" step="any" oninput="render()" />
+          </div>
+        </div>
+        <div class="input-field">
+          <label for="slDenomInput">Super Legendary Odds</label>
+          <div class="denom-wrap">
+            <span class="denom-prefix">1 /</span>
+            <input type="number" id="slDenomInput" value="1000" min="1" step="any" oninput="render()" />
+          </div>
         </div>
       </div>
     </div>
@@ -331,25 +378,23 @@
   <script>
     const SUB_LEGENDARY_RARITIES = new Set(["common", "unique", "rare", "epic"]);
     const MYTHIC_ELIGIBLE_RARITIES = new Set(["legendary", "secret", "celestial", "infinity", "void"]);
+    const SECRET_PLUS_RARITIES = new Set(["secret", "celestial", "infinity", "void"]);
 
-    const SHINY_CHANCE = 1 / 40;
-    const MYTHIC_CHANCE = 1 / 100;
-    const SUPER_LEGENDARY_CHANCE = 1 / 1000; // Base rate from statUtils.js
+    const DEFAULT_SECRET_XL_DENOM = 500;
 
-    const XL_CHANCE_BY_RARITY = {
-      common: 1 / 500000,
-      unique: 1 / 350000,
-      rare: 1 / 75000,
-      epic: 1 / 25000,
-      legendary: 1 / 2000,
-      secret: 1 / 500,
-      celestial: 1 / 500,
-      infinity: 1 / 500,
-      void: 1 / 500
+    // Default 1/x denominators for XL by rarity
+    const BASE_XL_DENOM_BY_RARITY = {
+      common: 500000,
+      unique: 350000,
+      rare: 75000,
+      epic: 25000,
+      legendary: 2000,
+      secret: 500,
+      celestial: 500,
+      infinity: 500,
+      void: 500
     };
 
-    // Raw drop rates from demand.gg / egg pool, with sub-legendary rarities
-    // proportionally scaled so base probabilities sum to 1.0 before luck multipliers.
     const RAW_PETS = [
       { name: "Hollygala Wolf",   rarity: "common",    rawChance: 0.66,               tierRank: 1, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
       { name: "Hollygala Deer",   rarity: "rare",      rawChance: 0.30,               tierRank: 2, celestial: false, void: false, hasMythic: false, tier3Legendary: false },
@@ -413,12 +458,50 @@
       return pet.hasMythic !== false && MYTHIC_ELIGIBLE_RARITIES.has(pet.rarity);
     }
 
-    function getXlChance(pet) {
-      return XL_CHANCE_BY_RARITY[pet.rarity] ?? XL_CHANCE_BY_RARITY.common;
-    }
-
     function canBeSuperLegendary(pet) {
       return Boolean(pet.tier3Legendary);
+    }
+
+    function readDenom(inputId, fallback) {
+      const val = Number(document.getElementById(inputId).value);
+      return Number.isFinite(val) && val >= 1 ? val : fallback;
+    }
+
+    function getVariantRates() {
+      const shinyDenom = readDenom("shinyDenomInput", 40);
+      const mythicDenom = readDenom("mythicDenomInput", 100);
+      const xlSecretDenom = readDenom("xlSecretDenomInput", DEFAULT_SECRET_XL_DENOM);
+      const slDenom = readDenom("slDenomInput", 1000);
+
+      // Secret XL chance is 1 / xlSecretDenom; lower rarities scale proportionally
+      // relative to the default 1 / 500 Secret XL chance.
+      const secretXlChance = 1 / xlSecretDenom;
+      const xlScaleFactor = secretXlChance / (1 / DEFAULT_SECRET_XL_DENOM);
+
+      return {
+        shinyChance: 1 / shinyDenom,
+        mythicChance: 1 / mythicDenom,
+        slChance: 1 / slDenom,
+        secretXlChance,
+        xlScaleFactor,
+        xlSecretDenom
+      };
+    }
+
+    function getXlChance(pet, rates = getVariantRates()) {
+      if (SECRET_PLUS_RARITIES.has(pet.rarity)) {
+        return rates.secretXlChance;
+      }
+      const baseDenom = BASE_XL_DENOM_BY_RARITY[pet.rarity] ?? BASE_XL_DENOM_BY_RARITY.common;
+      const baseChance = 1 / baseDenom;
+      return Math.min(1, baseChance * rates.xlScaleFactor);
+    }
+
+    function formatDenom(denom) {
+      if (!Number.isFinite(denom) || denom <= 0) return "Never";
+      if (denom >= 1000000) return "1/" + (denom / 1000000).toFixed(2).replace(/\.?0+$/, "") + "M";
+      if (denom >= 1000) return "1/" + (denom / 1000).toFixed(2).replace(/\.?0+$/, "") + "K";
+      return "1/" + Math.round(denom * 100) / 100;
     }
 
     // Ported from petUtils.js applyMultiplierToPool
@@ -578,16 +661,14 @@
       return Math.max(0, Math.min(n, Math.round(mean + z * stdDev)));
     }
 
-    // Rolls independent variant traits across a batch of `n` hatched copies of `pet`
-    function rollVariantsForPet(pet, n) {
+    function rollVariantsForPet(pet, n, rates) {
       if (n <= 0) return;
 
-      const pShiny = SHINY_CHANCE;
-      const pMythic = canBeMythic(pet) ? MYTHIC_CHANCE : 0;
-      const pXl = getXlChance(pet);
-      const pSl = canBeSuperLegendary(pet) ? SUPER_LEGENDARY_CHANCE : 0;
+      const pShiny = rates.shinyChance;
+      const pMythic = canBeMythic(pet) ? rates.mythicChance : 0;
+      const pXl = getXlChance(pet, rates);
+      const pSl = canBeSuperLegendary(pet) ? rates.slChance : 0;
 
-      // For small batches, simulate per-pet so exact combinations are tracked directly
       if (n <= 5000) {
         for (let i = 0; i < n; i++) {
           const isS = pShiny > 0 && Math.random() < pShiny;
@@ -608,7 +689,6 @@
         return;
       }
 
-      // Fast binomial approximation for huge batches
       const shinyCount = sampleBinomial(n, pShiny);
       const mythicCount = sampleBinomial(n, pMythic);
       const xlCount = sampleBinomial(n, pXl);
@@ -633,6 +713,7 @@
     function hatch(amount) {
       if (!Number.isFinite(amount) || amount < 1) return;
       amount = Math.floor(amount);
+      const rates = getVariantRates();
 
       let remainingEggs = amount;
       let remainingProbability = 1.0;
@@ -653,7 +734,7 @@
 
         if (drawn > 0) {
           BASE_PETS[i].count += drawn;
-          rollVariantsForPet(BASE_PETS[i], drawn);
+          rollVariantsForPet(BASE_PETS[i], drawn, rates);
         }
       }
 
@@ -678,7 +759,60 @@
       render();
     }
 
-    function formatVariantsCell(pet) {
+    // Estimates the approximate 1-in-N rarity of a hatched pet + variant combination
+    // so the Rarest Pull card accounts for both pet rarity and variant prestige.
+    function getPullRarityScore(pet, variantLabel, rates) {
+      const baseRarityScore = pet.baseChance > 0 ? 1 / pet.baseChance : 1;
+      const pS = rates.shinyChance;
+      const pM = canBeMythic(pet) ? rates.mythicChance : 0;
+      const pX = getXlChance(pet, rates);
+      const pL = canBeSuperLegendary(pet) ? rates.slChance : 0;
+
+      let mult = 1;
+      if (variantLabel.includes("Shiny")) mult *= pS > 0 ? 1 / pS : 1;
+      if (variantLabel.includes("Mythic")) mult *= pM > 0 ? 1 / pM : 1;
+      if (variantLabel.includes("XL")) mult *= pX > 0 ? 1 / pX : 1;
+      if (variantLabel.includes("Super Legendary")) mult *= pL > 0 ? 1 / pL : 1;
+
+      return baseRarityScore * mult;
+    }
+
+    function findRarestPull(rates) {
+      let best = null;
+
+      for (const pet of BASE_PETS) {
+        if (pet.count <= 0) continue;
+
+        const v = pet.variants;
+        const candidates = [];
+
+        if (v.shinyMythicXl > 0) candidates.push("Shiny Mythic XL");
+        if (v.mythicXl > 0) candidates.push("Mythic XL");
+        if (v.shinyMythic > 0) candidates.push("Shiny Mythic");
+        if (v.mythic > 0) candidates.push("Mythic");
+        if (v.shinyXl > 0) candidates.push("Shiny XL");
+        if (v.superLegendary > 0) candidates.push("Super Legendary");
+        if (v.xl > 0) candidates.push("XL");
+        if (v.shiny > 0) candidates.push("Shiny");
+        candidates.push(""); // Base pull
+
+        for (const label of candidates) {
+          const score = getPullRarityScore(pet, label, rates);
+          if (!best || score > best.score) {
+            best = {
+              pet,
+              label,
+              score,
+              display: label ? `${label} ${pet.name}` : pet.name
+            };
+          }
+        }
+      }
+
+      return best;
+    }
+
+    function formatVariantsCell(pet, rates) {
       const v = pet.variants;
       const parts = [];
 
@@ -706,11 +840,10 @@
       }
 
       if (parts.length === 0) {
-        const eligible = [];
-        eligible.push("Shiny 1/40");
-        if (canBeMythic(pet)) eligible.push("Mythic 1/100");
-        eligible.push(`XL 1/${Math.round(1 / getXlChance(pet)).toLocaleString()}`);
-        if (canBeSuperLegendary(pet)) eligible.push("Super Leg 1/1,000");
+        const eligible = [formatDenom(1 / rates.shinyChance) + " Shiny"];
+        if (canBeMythic(pet)) eligible.push(formatDenom(1 / rates.mythicChance) + " Mythic");
+        eligible.push(formatDenom(1 / getXlChance(pet, rates)) + " XL");
+        if (canBeSuperLegendary(pet)) eligible.push(formatDenom(1 / rates.slChance) + " Super Leg");
         return `<span>${eligible.join(" • ")}</span>`;
       }
 
@@ -718,9 +851,9 @@
     }
 
     function render() {
+      const rates = getVariantRates();
       document.getElementById("totalHatched").textContent = totalEggs.toLocaleString();
 
-      let rarest = null;
       let totalShiny = 0;
       let totalMythic = 0;
       let totalXl = 0;
@@ -731,26 +864,17 @@
         totalMythic += pet.variants.mythic;
         totalXl += pet.variants.xl;
         totalSl += pet.variants.superLegendary;
-
-        if (pet.count > 0) {
-          if (
-            !rarest ||
-            pet.tierRank > rarest.tierRank ||
-            (pet.tierRank === rarest.tierRank && pet.rawChance < rarest.rawChance)
-          ) {
-            rarest = pet;
-          }
-        }
       }
 
       document.getElementById("variantSummary").textContent =
         `${totalShiny.toLocaleString()} / ${totalMythic.toLocaleString()} / ${totalXl.toLocaleString()}`;
       document.getElementById("slSummary").textContent = totalSl.toLocaleString();
 
+      const rarest = findRarestPull(rates);
       const rarestEl = document.getElementById("rarestPull");
       if (rarest) {
-        rarestEl.textContent = rarest.name;
-        rarestEl.className = "stat-value r-" + rarest.rarity;
+        rarestEl.textContent = rarest.display;
+        rarestEl.className = "stat-value r-" + rarest.pet.rarity;
       } else {
         rarestEl.textContent = "None yet";
         rarestEl.className = "stat-value";
@@ -765,7 +889,7 @@
             <td><span class="badge r-${pet.rarity}">${pet.rarity}</span></td>
             <td class="num">${formatOdds(pet.prob)}</td>
             <td class="num">${pet.count.toLocaleString()}</td>
-            <td class="variants-cell">${formatVariantsCell(pet)}</td>
+            <td class="variants-cell">${formatVariantsCell(pet, rates)}</td>
           </tr>
         `;
       }).join("");
