@@ -31,7 +31,7 @@
 
     .container {
       width: 100%;
-      max-width: 820px;
+      max-width: 840px;
     }
 
     header {
@@ -165,11 +165,13 @@
 
     /* Rarity Colors */
     .r-Common { color: #cbd5e1; }
-    .r-Unique { color: #4ade80; }
     .r-Rare { color: #60a5fa; }
     .r-Epic { color: #c084fc; }
     .r-Legendary { color: #fbbf24; font-weight: 600; }
     .r-Secret { color: #f43f5e; font-weight: 700; }
+    .r-Celestial { color: #22d3ee; font-weight: 700; }
+    .r-Void { color: #a855f7; font-weight: 700; }
+    .r-Infinity { color: #f472b6; font-weight: 800; }
 
     .badge {
       display: inline-block;
@@ -181,7 +183,7 @@
     }
 
     .highlight-row {
-      background: rgba(244, 63, 94, 0.08);
+      background: rgba(244, 114, 182, 0.08);
     }
   </style>
 </head>
@@ -234,41 +236,40 @@
   </div>
 
   <script>
-    // Raw odds from demand.gg
-    // Rarer tiers (Legendary & Secret) keep exact probabilities;
-    // pets below Legendary are scaled proportionally so total = 100%.
+    // Ordered from most common to rarest (index 0 = most common, last index = rarest)
+    // Pets below Legendary (Common, Rare, Epic) are proportionally scaled so total = 100%.
     const RAW_PETS = [
-      { name: "Hollygala Wolf",      rarity: "Common",    rawChance: 0.66,              displayOdds: "66% (adj.)" },
-      { name: "Hollygala Fox",       rarity: "Unique",    rawChance: 0.25,              displayOdds: "25% (adj.)" },
-      { name: "Hollygala Bunny",     rarity: "Rare",      rawChance: 0.08,              displayOdds: "8% (adj.)" },
-      { name: "Hollygala Bear",      rarity: "Epic",      rawChance: 0.015,             displayOdds: "1.5% (adj.)" },
-      { name: "Hollygala Deer",      rarity: "Legendary", rawChance: 0.005,             displayOdds: "0.5% (1 in 200)" },
-      { name: "Hollygala Angel",     rarity: "Legendary", rawChance: 0.0005,            displayOdds: "0.05% (1 in 2K)" },
-      { name: "Hollygala Dragon",    rarity: "Legendary", rawChance: 0.00005,           displayOdds: "0.005% (1 in 20K)" },
-      { name: "Hollygala Overlord",  rarity: "Secret",    rawChance: 1 / 25000000,      displayOdds: "1 in 25M" },
-      { name: "Hollygala Leviathan", rarity: "Secret",    rawChance: 1 / 250000000,     displayOdds: "1 in 250M" },
-      { name: "Frostfall Empress",   rarity: "Secret",    rawChance: 1 / 5000000000,    displayOdds: "1 in 5B" },
-      { name: "VOID MORNINGSTAR",    rarity: "Secret",    rawChance: 1 / 4000000000000, displayOdds: "1 in 4T" },
-      { name: "VOID MONSTER",        rarity: "Secret",    rawChance: 1 / 4000000000000, displayOdds: "1 in 4T" }
+      { name: "Hollygala Wolf",   rarity: "Common",    rawChance: 0.66,             displayOdds: "66% (adj.)",      tierRank: 1 },
+      { name: "Hollygala Deer",   rarity: "Rare",      rawChance: 0.30,             displayOdds: "30% (adj.)",      tierRank: 2 },
+      { name: "Hollygala Demon",  rarity: "Epic",      rawChance: 0.04,             displayOdds: "4% (adj.)",       tierRank: 3 },
+      { name: "Welcoming Wreath", rarity: "Legendary", rawChance: 1 / 66700,        displayOdds: "1 in 66.7K",      tierRank: 4 },
+      { name: "Cozy Mellow",      rarity: "Legendary", rawChance: 1 / 2500000,      displayOdds: "1 in 2.5M",       tierRank: 4 },
+      { name: "Hot Cocoa",        rarity: "Secret",    rawChance: 1 / 2500000000,   displayOdds: "1 in 2.5B",       tierRank: 5 },
+      { name: "Cozy Ornament",    rarity: "Celestial", rawChance: 1 / 25000000000,  displayOdds: "1 in 25B",        tierRank: 6 },
+      { name: "Festive Bell",     rarity: "Celestial", rawChance: 1 / 50000000000,  displayOdds: "1 in 50B",        tierRank: 6 },
+      { name: "The Nutcracker",   rarity: "Infinity",  rawChance: 1 / 1250000000000, displayOdds: "1 in 1.25T",      tierRank: 7 },
+      { name: "Festivia",         rarity: "Infinity",  rawChance: 1 / 2500000000000, displayOdds: "1 in 2.5T",       tierRank: 7 },
+      { name: "VOID MORNINGSTAR", rarity: "Infinity",  rawChance: 1 / 4000000000000, displayOdds: "1 in 4T",         tierRank: 7 },
+      { name: "VOID MONSTER",     rarity: "Void",      rawChance: 1 / 4000000000000, displayOdds: "1 in 4T",         tierRank: 8 }
     ];
 
-    const HIGH_TIERS = new Set(["Legendary", "Secret"]);
+    const SUB_LEGENDARY_RARITIES = new Set(["Common", "Rare", "Epic"]);
 
-    // Normalize sub-Legendary odds so total probability is strictly 1.0
-    const highTierSum = RAW_PETS
-      .filter(p => HIGH_TIERS.has(p.rarity))
+    // Keep Legendary and above at their exact rates; scale Common, Rare, and Epic
+    const lockedTierSum = RAW_PETS
+      .filter(p => !SUB_LEGENDARY_RARITIES.has(p.rarity))
       .reduce((sum, p) => sum + p.rawChance, 0);
 
-    const lowTierRawSum = RAW_PETS
-      .filter(p => !HIGH_TIERS.has(p.rarity))
+    const subLegendRawSum = RAW_PETS
+      .filter(p => SUB_LEGENDARY_RARITIES.has(p.rarity))
       .reduce((sum, p) => sum + p.rawChance, 0);
 
-    const remainingProb = 1 - highTierSum;
+    const remainingProb = Math.max(0, 1 - lockedTierSum);
 
     const PETS = RAW_PETS.map(pet => {
-      const prob = HIGH_TIERS.has(pet.rarity)
-        ? pet.rawChance
-        : (pet.rawChance / lowTierRawSum) * remainingProb;
+      const prob = SUB_LEGENDARY_RARITIES.has(pet.rarity)
+        ? (pet.rawChance / subLegendRawSum) * remainingProb
+        : pet.rawChance;
 
       return {
         ...pet,
@@ -279,12 +280,10 @@
 
     let totalEggs = 0;
 
-    // Binomial / Poisson fast sampler for large batch sizes
     function sampleBinomial(n, p) {
       if (p <= 0 || n <= 0) return 0;
       if (p >= 1) return n;
 
-      // Exact loop for small N
       if (n <= 5000) {
         let hits = 0;
         for (let i = 0; i < n; i++) {
@@ -295,7 +294,6 @@
 
       const mean = n * p;
 
-      // Poisson approximation for rare events (mean < 30)
       if (mean < 30) {
         const L = Math.exp(-mean);
         let k = 0;
@@ -307,7 +305,6 @@
         return k - 1;
       }
 
-      // Normal approximation (Box-Muller) for large expected counts
       const stdDev = Math.sqrt(n * p * (1 - p));
       const u1 = Math.random() || 1e-12;
       const u2 = Math.random();
@@ -322,7 +319,6 @@
       let remainingEggs = amount;
       let remainingProbability = 1.0;
 
-      // Sequential conditional binomial draws (exact multinomial simulation in O(1) time)
       for (let i = 0; i < PETS.length; i++) {
         if (remainingEggs <= 0) break;
 
@@ -360,12 +356,17 @@
     function render() {
       document.getElementById("totalHatched").textContent = totalEggs.toLocaleString();
 
-      // Find rarest hatched pet (furthest down the list)
+      // Pick rarest hatched pet by tierRank (and index order for ties)
       let rarest = null;
-      for (let i = PETS.length - 1; i >= 0; i--) {
-        if (PETS[i].count > 0) {
-          rarest = PETS[i];
-          break;
+      for (const pet of PETS) {
+        if (pet.count > 0) {
+          if (
+            !rarest ||
+            pet.tierRank > rarest.tierRank ||
+            (pet.tierRank === rarest.tierRank && pet.rawChance < rarest.rawChance)
+          ) {
+            rarest = pet;
+          }
         }
       }
 
@@ -380,13 +381,13 @@
 
       const tbody = document.getElementById("resultsTable");
       tbody.innerHTML = PETS.map(pet => {
-        const isSecretPull = pet.rarity === "Secret" && pet.count > 0;
+        const isHighPull = pet.tierRank >= 5 && pet.count > 0;
         const pct = (pet.prob * 100) >= 0.01
           ? (pet.prob * 100).toFixed(2) + "%"
           : pet.displayOdds;
 
         return `
-          <tr class="${isSecretPull ? "highlight-row" : ""}">
+          <tr class="${isHighPull ? "highlight-row" : ""}">
             <td class="r-${pet.rarity}">${pet.name}</td>
             <td><span class="badge r-${pet.rarity}">${pet.rarity}</span></td>
             <td class="num">${pct}</td>
